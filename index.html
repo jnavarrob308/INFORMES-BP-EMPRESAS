@@ -1,0 +1,1234 @@
+
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>BP Grupo RYS | Dashboard Financiero</title>
+
+    <!-- Estilos personalizados -->
+    <link rel="stylesheet" href="styles.css">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+          rel="stylesheet">
+
+    <!-- Iconos -->
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+
+    <!-- Librería para lectura de Excel -->
+    <script defer
+        src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js">
+    </script>
+
+    <!-- Librería para gráficos -->
+    <script defer
+        src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js">
+    </script>
+
+    <!-- Código JavaScript -->
+    <script defer src="app.js"></script>
+
+</head>
+
+<body>
+
+    <div class="app-container">
+
+        <!-- ====================================== -->
+        <!-- ENCABEZADO PRINCIPAL -->
+        <!-- ====================================== -->
+
+        <header class="main-header">
+
+            <div class="brand">
+
+                <div class="brand-logo">
+                    BP
+                </div>
+
+                <div class="brand-text">
+                    <h1>GRUPO RYS</h1>
+                    <p>Dashboard Financiero Gerencial</p>
+                </div>
+
+            </div>
+
+            <div class="header-info">
+
+                <div class="cutoff-info">
+                    <span>Último corte financiero</span>
+                    <strong id="fechaCorte">Sin información</strong>
+                </div>
+
+                <button type="button" id="btnActualizar" class="btn-primary">
+                    <i class="fa-solid fa-rotate"></i>
+                    Actualizar datos
+                </button>
+
+            </div>
+
+        </header>
+
+        <main class="main-content">
+
+            <!-- ====================================== -->
+            <!-- ESTADO DE CARGA -->
+            <!-- ====================================== -->
+
+            <div id="loadingContainer" class="loading-container" role="status">
+                <div class="spinner"></div>
+                <p>Cargando información financiera...</p>
+            </div>
+
+            <div id="errorContainer" class="error-container" role="alert" hidden>
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span id="errorMessage"></span>
+            </div>
+
+            <!-- ====================================== -->
+            <!-- FILTROS -->
+            <!-- ====================================== -->
+
+            <section class="filters-section">
+
+                <div class="section-heading">
+                    <h2>
+                        <i class="fa-solid fa-filter"></i>
+                        Filtros de información
+                    </h2>
+
+                    <p>Selecciona los criterios del análisis financiero.</p>
+                </div>
+
+                <div class="filters-grid">
+
+                    <div class="filter-group">
+
+                        <label for="filtroEmpresa">Empresa</label>
+
+                        <select id="filtroEmpresa">
+                            <option value="TODAS">Todas las empresas</option>
+                        </select>
+
+                    </div>
+
+                    <div class="filter-group">
+
+                        <label for="filtroInforme">Tipo de informe</label>
+
+                        <select id="filtroInforme">
+                            <option value="ER">Estado de resultados - ER</option>
+                            <option value="EF">Estado financiero - EF</option>
+                        </select>
+
+                    </div>
+
+                    <div class="filter-group">
+
+                        <label for="filtroAnio">Año</label>
+
+                        <select id="filtroAnio">
+                            <option value="">Seleccionar año</option>
+                        </select>
+
+                    </div>
+
+                    <div class="filter-group">
+
+                        <label for="filtroMes">Mes de corte</label>
+
+                        <select id="filtroMes">
+                            <option value="ULTIMO">Último corte disponible</option>
+                        </select>
+
+                    </div>
+
+                    <div class="filter-group">
+
+                        <label for="filtroPeriodo">Tipo de análisis</label>
+
+                        <select id="filtroPeriodo">
+                            <option value="ACUMULADO">Acumulado al corte</option>
+                            <option value="MENSUAL">Movimiento mensual</option>
+                        </select>
+
+                    </div>
+
+                    <div class="filter-group filter-actions">
+
+                        <button type="button" id="btnLimpiar" class="btn-secondary">
+                            <i class="fa-solid fa-eraser"></i>
+                            Limpiar filtros
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+            <!-- ====================================== -->
+            <!-- INFORMACIÓN DEL PERIODO -->
+            <!-- ====================================== -->
+
+            <section class="period-banner">
+
+                <div>
+                    <span class="period-label">Empresa seleccionada</span>
+                    <strong id="empresaSeleccionada">Todas las empresas</strong>
+                </div>
+
+                <div>
+                    <span class="period-label">Periodo analizado</span>
+                    <strong id="periodoSeleccionado">--</strong>
+                </div>
+
+                <div>
+                    <span class="period-label">Moneda</span>
+                    <strong>Pesos colombianos - COP</strong>
+                </div>
+
+            </section>
+
+            <!-- ====================================== -->
+            <!-- ESTADO DE RESULTADOS ER -->
+            <!-- ====================================== -->
+
+            <section id="seccionER">
+
+                <div class="section-heading">
+
+                    <h2>
+                        <i class="fa-solid fa-chart-line"></i>
+                        Resumen financiero
+                    </h2>
+
+                    <p>Resultado económico de las empresas al periodo seleccionado.</p>
+
+                </div>
+
+                <!-- INDICADORES PRINCIPALES -->
+
+                <div class="kpi-grid">
+
+                    <!-- INGRESOS -->
+
+                    <article class="kpi-card ingresos">
+
+                        <div class="kpi-header">
+                            <span>Ingresos totales</span>
+                            <i class="fa-solid fa-arrow-trend-up"></i>
+                        </div>
+
+                        <h3 id="totalIngresos">$ 0</h3>
+
+                        <p>Ingresos del periodo</p>
+
+                    </article>
+
+                    <!-- COSTOS -->
+
+                    <article class="kpi-card costos">
+
+                        <div class="kpi-header">
+                            <span>Costos totales</span>
+                            <i class="fa-solid fa-boxes-stacked"></i>
+                        </div>
+
+                        <h3 id="totalCostos">$ 0</h3>
+
+                        <p>Costos asociados a la operación</p>
+
+                    </article>
+
+                    <!-- GASTOS -->
+
+                    <article class="kpi-card gastos">
+
+                        <div class="kpi-header">
+                            <span>Gastos totales</span>
+                            <i class="fa-solid fa-money-bill-transfer"></i>
+                        </div>
+
+                        <h3 id="totalGastos">$ 0</h3>
+
+                        <p>Gastos antes de impuesto de renta</p>
+
+                    </article>
+
+                    <!-- UTILIDAD ANTES DE IMPUESTOS -->
+
+                    <article class="kpi-card utilidad">
+
+                        <div class="kpi-header">
+                            <span>Utilidad antes de impuestos</span>
+                            <i class="fa-solid fa-wallet"></i>
+                        </div>
+
+                        <h3 id="utilidadAntesImpuestos">$ 0</h3>
+
+                        <p>Ingresos - Costos - Gastos</p>
+
+                    </article>
+
+                    <!-- GASTO NO DEDUCIBLE -->
+
+                    <article class="kpi-card no-deducible">
+
+                        <div class="kpi-header">
+                            <span>Gasto no deducible de renta</span>
+                            <i class="fa-solid fa-circle-exclamation"></i>
+                        </div>
+
+                        <h3 id="gastoNoDeducible">$ 0</h3>
+
+                        <p>Total cuenta contable 53</p>
+
+                    </article>
+
+                    <!-- BASE GRAVABLE -->
+
+                    <article class="kpi-card base-gravable">
+
+                        <div class="kpi-header">
+                            <span>Base gravable provisional</span>
+                            <i class="fa-solid fa-calculator"></i>
+                        </div>
+
+                        <h3 id="baseGravable">$ 0</h3>
+
+                        <p>Utilidad antes de impuestos + Cuenta 53</p>
+
+                    </article>
+
+                    <!-- IMPUESTO DE RENTA -->
+
+                    <article class="kpi-card impuesto">
+
+                        <div class="kpi-header">
+                            <span>Impuesto de renta</span>
+                            <i class="fa-solid fa-percent"></i>
+                        </div>
+
+                        <h3 id="impuestoRenta">$ 0</h3>
+
+                        <p>Tarifa provisional del 35%</p>
+
+                    </article>
+
+                    <!-- UTILIDAD NETA -->
+
+                    <article class="kpi-card utilidad-neta">
+
+                        <div class="kpi-header">
+                            <span>Utilidad neta proyectada</span>
+                            <i class="fa-solid fa-sack-dollar"></i>
+                        </div>
+
+                        <h3 id="utilidadNeta">$ 0</h3>
+
+                        <p>Utilidad antes de impuestos - Renta</p>
+
+                    </article>
+
+                </div>
+
+                <!-- ====================================== -->
+                <!-- INDICADORES DE RENTABILIDAD -->
+                <!-- ====================================== -->
+
+                <div class="ratios-grid">
+
+                    <article class="ratio-card">
+
+                        <span>Margen bruto</span>
+
+                        <strong id="margenBruto">0,00%</strong>
+
+                        <p>Utilidad bruta / Ingresos</p>
+
+                    </article>
+
+                    <article class="ratio-card">
+
+                        <span>Margen antes de impuestos</span>
+
+                        <strong id="margenAntesImpuestos">0,00%</strong>
+
+                        <p>Utilidad antes de impuestos / Ingresos</p>
+
+                    </article>
+
+                    <article class="ratio-card">
+
+                        <span>Margen neto proyectado</span>
+
+                        <strong id="margenNeto">0,00%</strong>
+
+                        <p>Utilidad neta / Ingresos</p>
+
+                    </article>
+
+                    <article class="ratio-card">
+
+                        <span>Carga tributaria efectiva proyectada</span>
+
+                        <strong id="tasaEfectivaRenta">--</strong>
+
+                        <p>Impuesto de renta / Utilidad antes de impuestos</p>
+
+                    </article>
+
+                </div>
+
+                <!-- ====================================== -->
+                <!-- LIQUIDACIÓN IMPUESTO DE RENTA -->
+                <!-- ====================================== -->
+
+                <section class="panel renta-panel">
+
+                    <div class="section-heading">
+
+                        <h2>
+                            <i class="fa-solid fa-calculator"></i>
+                            Cálculo provisional del impuesto de renta
+                        </h2>
+
+                        <p>Detalle de la determinación de la base gravable y el impuesto proyectado.</p>
+
+                    </div>
+
+                    <div class="table-responsive">
+
+                        <table class="financial-table renta-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Concepto</th>
+                                    <th>Valor COP</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                <tr>
+                                    <td>(+) Ingresos totales</td>
+                                    <td id="rentaIngresos">$ 0</td>
+                                </tr>
+
+                                <tr>
+                                    <td>(-) Costos totales</td>
+                                    <td id="rentaCostos">$ 0</td>
+                                </tr>
+
+                                <tr>
+                                    <td>(-) Gastos totales</td>
+                                    <td id="rentaGastos">$ 0</td>
+                                </tr>
+
+                                <tr class="subtotal-row">
+                                    <td>Utilidad antes de impuestos</td>
+                                    <td id="rentaUtilidadAntes">$ 0</td>
+                                </tr>
+
+                                <tr class="adjustment-row">
+                                    <td>(+) Gasto no deducible de renta - Cuenta 53</td>
+                                    <td id="rentaNoDeducible">$ 0</td>
+                                </tr>
+
+                                <tr class="subtotal-row">
+                                    <td>Base gravable provisional</td>
+                                    <td id="rentaBaseGravable">$ 0</td>
+                                </tr>
+
+                                <tr>
+                                    <td>Tarifa provisional de impuesto de renta</td>
+                                    <td>35%</td>
+                                </tr>
+
+                                <tr class="tax-row">
+                                    <td>Impuesto de renta proyectado</td>
+                                    <td id="rentaImpuesto">$ 0</td>
+                                </tr>
+
+                                <tr class="total-row">
+                                    <td>Utilidad neta proyectada</td>
+                                    <td id="rentaUtilidadNeta">$ 0</td>
+                                </tr>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                    <div class="information-note">
+
+                        <i class="fa-solid fa-circle-info"></i>
+
+                        <p>
+                            El cálculo corresponde a una proyección gerencial.
+                            Se considera la cuenta 53 como gasto no deducible
+                            según la metodología definida por la compañía.
+                            No corresponde a una liquidación tributaria definitiva.
+                        </p>
+
+                    </div>
+
+                </section>
+
+                <!-- ====================================== -->
+                <!-- GRÁFICOS FINANCIEROS -->
+                <!-- ====================================== -->
+
+                <section class="charts-grid">
+
+                    <article class="panel chart-panel">
+
+                        <div class="panel-heading">
+
+                            <h3>Comportamiento financiero mensual</h3>
+
+                            <p>Comparación de ingresos, costos y gastos.</p>
+
+                        </div>
+
+                        <div class="chart-container">
+                            <canvas id="graficoMovimientos"></canvas>
+                        </div>
+
+                    </article>
+
+                    <article class="panel chart-panel">
+
+                        <div class="panel-heading">
+
+                            <h3>Evolución de la rentabilidad</h3>
+
+                            <p>Utilidad antes de impuestos y utilidad neta.</p>
+
+                        </div>
+
+                        <div class="chart-container">
+                            <canvas id="graficoUtilidad"></canvas>
+                        </div>
+
+                    </article>
+
+                    <article class="panel chart-panel">
+
+                        <div class="panel-heading">
+
+                            <h3>Impuesto de renta mes a mes</h3>
+
+                            <p>Base gravable, gasto no deducible e impuesto.</p>
+
+                        </div>
+
+                        <div class="chart-container">
+                            <canvas id="graficoRenta"></canvas>
+                        </div>
+
+                    </article>
+
+                    <article class="panel chart-panel">
+
+                        <div class="panel-heading">
+
+                            <h3>Composición de costos y gastos</h3>
+
+                            <p>Distribución de los egresos financieros.</p>
+
+                        </div>
+
+                        <div class="chart-container">
+                            <canvas id="graficoDistribucion"></canvas>
+                        </div>
+
+                    </article>
+
+                    <article class="panel chart-panel full-width">
+
+                        <div class="panel-heading">
+
+                            <h3>Comparativo financiero entre empresas</h3>
+
+                            <p>Ingresos, costos, gastos y utilidad por compañía.</p>
+
+                        </div>
+
+                        <div class="chart-container chart-large">
+                            <canvas id="graficoComparativoEmpresas"></canvas>
+                        </div>
+
+                    </article>
+
+                    <article class="panel chart-panel full-width">
+
+                        <div class="panel-heading">
+
+                            <h3>Comparativo tributario entre empresas</h3>
+
+                            <p>Gasto no deducible, base gravable e impuesto de renta.</p>
+
+                        </div>
+
+                        <div class="chart-container chart-large">
+                            <canvas id="graficoComparativoRenta"></canvas>
+                        </div>
+
+                    </article>
+
+                </section>
+
+                <!-- ====================================== -->
+                <!-- RESUMEN FINANCIERO POR EMPRESA -->
+                <!-- ====================================== -->
+
+                <section class="panel">
+
+                    <div class="section-heading">
+
+                        <h2>
+                            <i class="fa-solid fa-building"></i>
+                            Resumen financiero por empresa
+                        </h2>
+
+                        <p>Comparación de resultados individuales y total del grupo.</p>
+
+                    </div>
+
+                    <div class="table-responsive">
+
+                        <table id="tablaComparativoEmpresas" class="financial-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Empresa</th>
+                                    <th>Ingresos</th>
+                                    <th>Costos</th>
+                                    <th>Gastos</th>
+                                    <th>Utilidad antes de impuestos</th>
+                                    <th>Gasto no deducible (53)</th>
+                                    <th>Base gravable</th>
+                                    <th>Impuesto de renta</th>
+                                    <th>Utilidad neta proyectada</th>
+                                    <th>Margen neto</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="cuerpoComparativoEmpresas">
+                            </tbody>
+
+                            <tfoot id="totalComparativoEmpresas">
+                            </tfoot>
+
+                        </table>
+
+                    </div>
+
+                </section>
+
+                <!-- ====================================== -->
+                <!-- ESTADO DE RESULTADOS MES A MES -->
+                <!-- ====================================== -->
+
+                <section class="panel">
+
+                    <div class="section-heading">
+
+                        <h2>
+                            <i class="fa-solid fa-calendar-days"></i>
+                            Estado de resultados mes a mes
+                        </h2>
+
+                        <p>Movimientos mensuales y acumulados al periodo seleccionado.</p>
+
+                    </div>
+
+                    <div class="table-responsive">
+
+                        <table id="tablaMensualER" class="financial-table monthly-table">
+
+                            <thead id="encabezadoMensualER">
+                                <tr>
+                                    <th>Concepto</th>
+                                    <th>Enero</th>
+                                    <th>Febrero</th>
+                                    <th>Marzo</th>
+                                    <th>Abril</th>
+                                    <th>Mayo</th>
+                                    <th>Junio</th>
+                                    <th>Julio</th>
+                                    <th>Agosto</th>
+                                    <th>Septiembre</th>
+                                    <th>Octubre</th>
+                                    <th>Noviembre</th>
+                                    <th>Diciembre</th>
+                                    <th>Acumulado</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="cuerpoMensualER">
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </section>
+
+                <!-- ====================================== -->
+                <!-- RENTA MES A MES -->
+                <!-- ====================================== -->
+
+                <section class="panel">
+
+                    <div class="section-heading">
+
+                        <h2>
+                            <i class="fa-solid fa-file-invoice-dollar"></i>
+                            Proyección mensual del impuesto de renta
+                        </h2>
+
+                        <p>Seguimiento de la provisión tributaria mensual.</p>
+
+                    </div>
+
+                    <div class="table-responsive">
+
+                        <table id="tablaMensualRenta" class="financial-table">
+
+                            <thead>
+
+                                <tr>
+                                    <th>Periodo</th>
+                                    <th>Utilidad antes de impuestos</th>
+                                    <th>Gasto no deducible (53)</th>
+                                    <th>Base gravable provisional</th>
+                                    <th>Tarifa</th>
+                                    <th>Impuesto de renta mensual</th>
+                                    <th>Impuesto de renta acumulado</th>
+                                    <th>Utilidad neta proyectada</th>
+                                </tr>
+
+                            </thead>
+
+                            <tbody id="cuerpoMensualRenta">
+                            </tbody>
+
+                            <tfoot id="totalMensualRenta">
+                            </tfoot>
+
+                        </table>
+
+                    </div>
+
+                </section>
+
+            </section>
+
+            <!-- ====================================== -->
+            <!-- ESTADO FINANCIERO EF -->
+            <!-- ====================================== -->
+
+            <section id="seccionEF" hidden>
+
+                <div class="section-heading">
+
+                    <h2>
+                        <i class="fa-solid fa-scale-balanced"></i>
+                        Estado de situación financiera
+                    </h2>
+
+                    <p>Información financiera basada en el nuevo saldo al corte seleccionado.</p>
+
+                </div>
+
+                <!-- INDICADORES EF -->
+
+                <div class="kpi-grid">
+
+                    <article class="kpi-card activos">
+
+                        <div class="kpi-header">
+                            <span>Total activos</span>
+                            <i class="fa-solid fa-building-columns"></i>
+                        </div>
+
+                        <h3 id="totalActivos">$ 0</h3>
+
+                        <p>Cuenta contable 1</p>
+
+                    </article>
+
+                    <article class="kpi-card pasivos">
+
+                        <div class="kpi-header">
+                            <span>Total pasivos</span>
+                            <i class="fa-solid fa-file-invoice"></i>
+                        </div>
+
+                        <h3 id="totalPasivos">$ 0</h3>
+
+                        <p>Cuenta contable 2</p>
+
+                    </article>
+
+                    <article class="kpi-card patrimonio">
+
+                        <div class="kpi-header">
+                            <span>Total patrimonio</span>
+                            <i class="fa-solid fa-landmark"></i>
+                        </div>
+
+                        <h3 id="totalPatrimonio">$ 0</h3>
+
+                        <p>Cuenta contable 3</p>
+
+                    </article>
+
+                    <article class="kpi-card balance">
+
+                        <div class="kpi-header">
+                            <span>Validación ecuación contable</span>
+                            <i class="fa-solid fa-scale-balanced"></i>
+                        </div>
+
+                        <h3 id="diferenciaBalance">$ 0</h3>
+
+                        <p>Activos - Pasivos - Patrimonio</p>
+
+                    </article>
+
+                </div>
+
+                <!-- INDICADORES FINANCIEROS EF -->
+
+                <div class="ratios-grid">
+
+                    <article class="ratio-card">
+
+                        <span>Nivel de endeudamiento</span>
+
+                        <strong id="nivelEndeudamiento">0,00%</strong>
+
+                        <p>Pasivos / Activos</p>
+
+                    </article>
+
+                    <article class="ratio-card">
+
+                        <span>Participación patrimonial</span>
+
+                        <strong id="participacionPatrimonio">0,00%</strong>
+
+                        <p>Patrimonio / Activos</p>
+
+                    </article>
+
+                    <article class="ratio-card">
+
+                        <span>Apalancamiento financiero</span>
+
+                        <strong id="apalancamientoFinanciero">--</strong>
+
+                        <p>Pasivos / Patrimonio</p>
+
+                    </article>
+
+                </div>
+
+                <!-- GRÁFICOS EF -->
+
+                <section class="charts-grid">
+
+                    <article class="panel chart-panel">
+
+                        <div class="panel-heading">
+
+                            <h3>Estructura financiera</h3>
+
+                            <p>Composición de activos, pasivos y patrimonio.</p>
+
+                        </div>
+
+                        <div class="chart-container">
+                            <canvas id="graficoBalance"></canvas>
+                        </div>
+
+                    </article>
+
+                    <article class="panel chart-panel">
+
+                        <div class="panel-heading">
+
+                            <h3>Evolución de saldos mensuales</h3>
+
+                            <p>Comportamiento del nuevo saldo al cierre de cada mes.</p>
+
+                        </div>
+
+                        <div class="chart-container">
+                            <canvas id="graficoEvolucionEF"></canvas>
+                        </div>
+
+                    </article>
+
+                    <article class="panel chart-panel full-width">
+
+                        <div class="panel-heading">
+
+                            <h3>Comparativo de situación financiera</h3>
+
+                            <p>Activos, pasivos y patrimonio por empresa.</p>
+
+                        </div>
+
+                        <div class="chart-container chart-large">
+                            <canvas id="graficoComparativoEF"></canvas>
+                        </div>
+
+                    </article>
+
+                </section>
+
+                <!-- COMPARATIVO EF -->
+
+                <section class="panel">
+
+                    <div class="section-heading">
+
+                        <h2>Estado financiero por empresa</h2>
+
+                    </div>
+
+                    <div class="table-responsive">
+
+                        <table id="tablaComparativoEF" class="financial-table">
+
+                            <thead>
+
+                                <tr>
+                                    <th>Empresa</th>
+                                    <th>Activos</th>
+                                    <th>Pasivos</th>
+                                    <th>Patrimonio</th>
+                                    <th>Diferencia contable</th>
+                                    <th>Endeudamiento</th>
+                                </tr>
+
+                            </thead>
+
+                            <tbody id="cuerpoComparativoEF">
+                            </tbody>
+
+                            <tfoot id="totalComparativoEF">
+                            </tfoot>
+
+                        </table>
+
+                    </div>
+
+                </section>
+
+                <!-- SALDOS MES A MES -->
+
+                <section class="panel">
+
+                    <div class="section-heading">
+
+                        <h2>Estado financiero mes a mes</h2>
+
+                        <p>Saldos individuales de cierre. No se acumulan los saldos mensuales.</p>
+
+                    </div>
+
+                    <div class="table-responsive">
+
+                        <table id="tablaMensualEF" class="financial-table">
+
+                            <thead id="encabezadoMensualEF">
+                            </thead>
+
+                            <tbody id="cuerpoMensualEF">
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </section>
+
+            </section>
+
+            <!-- ====================================== -->
+            <!-- DETALLE DE CUENTAS CONTABLES -->
+            <!-- ====================================== -->
+
+            <section class="panel accounts-panel">
+
+                <div class="section-heading">
+
+                    <h2>
+                        <i class="fa-solid fa-list-check"></i>
+                        Análisis de cuentas contables
+                    </h2>
+
+                    <p>Consulta el detalle de las cuentas según los filtros seleccionados.</p>
+
+                </div>
+
+                <div class="account-filters">
+
+                    <div class="filter-group">
+
+                        <label for="filtroClaseCuenta">Clase de cuenta</label>
+
+                        <select id="filtroClaseCuenta">
+
+                            <option value="TODAS">Todas las cuentas</option>
+                            <option value="1">1 - Activos</option>
+                            <option value="2">2 - Pasivos</option>
+                            <option value="3">3 - Patrimonio</option>
+                            <option value="4">4 - Ingresos</option>
+                            <option value="5">5 - Gastos</option>
+                            <option value="6">6 - Costos de ventas</option>
+                            <option value="7">7 - Costos de producción</option>
+                            <option value="53">53 - Gasto no deducible de renta</option>
+
+                        </select>
+
+                    </div>
+
+                    <div class="filter-group">
+
+                        <label for="buscadorCuenta">Buscar cuenta contable</label>
+
+                        <input type="search"
+                               id="buscadorCuenta"
+                               placeholder="Código o nombre de cuenta">
+
+                    </div>
+
+                    <div class="filter-group">
+
+                        <label for="buscadorTercero">Buscar tercero</label>
+
+                        <input type="search"
+                               id="buscadorTercero"
+                               placeholder="NIT o nombre del tercero">
+
+                    </div>
+
+                    <div class="filter-group">
+
+                        <label for="nivelCuenta">Nivel de cuenta</label>
+
+                        <select id="nivelCuenta">
+
+                            <option value="TODOS">Todos los niveles</option>
+                            <option value="1">Clase</option>
+                            <option value="2">Grupo</option>
+                            <option value="4">Cuenta</option>
+                            <option value="6">Subcuenta</option>
+                            <option value="AUXILIAR">Auxiliares</option>
+
+                        </select>
+
+                    </div>
+
+                    <div class="filter-group">
+
+                        <button type="button" id="btnExportar" class="btn-export">
+
+                            <i class="fa-solid fa-file-excel"></i>
+
+                            Exportar Excel
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <div class="table-info">
+
+                    <span id="cantidadRegistros">0 registros encontrados</span>
+
+                    <span id="columnaOrigen">
+                        Columna utilizada: Movimiento mes a mes
+                    </span>
+
+                </div>
+
+                <div class="table-responsive">
+
+                    <table id="tablaDetalleCuentas" class="financial-table">
+
+                        <thead>
+
+                            <tr>
+                                <th>Empresa</th>
+                                <th>Informe</th>
+                                <th>Código cuenta</th>
+                                <th>Nombre cuenta</th>
+                                <th>NIT tercero</th>
+                                <th>Tercero</th>
+                                <th>Año</th>
+                                <th>Mes</th>
+                                <th id="tituloColumnaValor">Movimiento mes a mes</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody id="cuerpoDetalleCuentas">
+                        </tbody>
+
+                        <tfoot>
+
+                            <tr class="total-row">
+
+                                <td colspan="8">Total registros filtrados</td>
+
+                                <td id="totalDetalleCuentas">$ 0</td>
+
+                            </tr>
+
+                        </tfoot>
+
+                    </table>
+
+                </div>
+
+                <!-- PAGINACIÓN -->
+
+                <div class="pagination">
+
+                    <button type="button" id="btnAnterior" class="btn-secondary">
+                        <i class="fa-solid fa-chevron-left"></i>
+                        Anterior
+                    </button>
+
+                    <span id="infoPagina">Página 1 de 1</span>
+
+                    <button type="button" id="btnSiguiente" class="btn-secondary">
+                        Siguiente
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+
+                </div>
+
+            </section>
+
+            <!-- ====================================== -->
+            <!-- METODOLOGÍA FINANCIERA -->
+            <!-- ====================================== -->
+
+            <section class="panel methodology-panel">
+
+                <details>
+
+                    <summary>
+
+                        <i class="fa-solid fa-circle-info"></i>
+
+                        Metodología de cálculo e interpretación financiera
+
+                    </summary>
+
+                    <div class="methodology-content">
+
+                        <h3>Estado de resultados - ER</h3>
+
+                        <p>
+                            Los resultados se calculan utilizando exclusivamente
+                            los valores de la columna Movimiento mes a mes.
+                        </p>
+
+                        <h3>Estado financiero - EF</h3>
+
+                        <p>
+                            Los resultados se calculan utilizando exclusivamente
+                            los valores de la columna Nuevo saldo, correspondientes
+                            al periodo seleccionado.
+                        </p>
+
+                        <h3>Utilidad antes de impuestos</h3>
+
+                        <p>Ingresos totales - Costos totales - Gastos antes de impuestos.</p>
+
+                        <h3>Gasto no deducible de renta</h3>
+
+                        <p>
+                            Corresponde al valor de la cuenta contable 53,
+                            según la metodología de proyección definida para
+                            este dashboard.
+                        </p>
+
+                        <h3>Base gravable provisional</h3>
+
+                        <p>Utilidad antes de impuestos + Gasto no deducible de renta.</p>
+
+                        <h3>Impuesto de renta</h3>
+
+                        <p>Base gravable provisional × 35%.</p>
+
+                        <h3>Utilidad neta proyectada</h3>
+
+                        <p>Utilidad antes de impuestos - Impuesto de renta.</p>
+
+                        <h3>Comparativo empresarial</h3>
+
+                        <p>
+                            El cálculo del impuesto se realiza individualmente
+                            por cada empresa. El total del grupo corresponde
+                            a la suma de los resultados individuales, sin
+                            eliminaciones de operaciones intercompañía.
+                        </p>
+
+                    </div>
+
+                </details>
+
+            </section>
+
+        </main>
+
+        <!-- ====================================== -->
+        <!-- PIE DE PÁGINA -->
+        <!-- ====================================== -->
+
+        <footer class="main-footer">
+
+            <div>
+
+                <strong>BP | GRUPO RYS</strong>
+
+                <p>Sistema de información financiera gerencial</p>
+
+            </div>
+
+            <div>
+
+                <p>Información de uso interno y confidencial</p>
+
+                <p>
+                    Última actualización:
+                    <span id="ultimaActualizacion">--</span>
+                </p>
+
+            </div>
+
+        </footer>
+
+    </div>
+
+</body>
+
+</html>

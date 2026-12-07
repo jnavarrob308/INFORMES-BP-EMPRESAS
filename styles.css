@@ -1,0 +1,3076 @@
+
+/* =========================================================
+   BP GRUPO RYS
+   DASHBOARD FINANCIERO GERENCIAL
+   ========================================================= */
+
+
+/* =========================================================
+   01. VARIABLES GENERALES
+   ========================================================= */
+
+:root {
+
+    /* Colores corporativos */
+
+    --primary: #142b49;
+    --primary-dark: #0d1d33;
+    --primary-light: #24466d;
+
+    --secondary: #2563eb;
+    --accent: #0ea5e9;
+
+    /* Colores financieros */
+
+    --success: #059669;
+    --success-light: #ecfdf5;
+
+    --danger: #dc2626;
+    --danger-light: #fef2f2;
+
+    --warning: #d97706;
+    --warning-light: #fffbeb;
+
+    --purple: #7c3aed;
+    --purple-light: #f5f3ff;
+
+    --info: #0284c7;
+    --info-light: #f0f9ff;
+
+    /* Fondos */
+
+    --background: #f1f5f9;
+    --surface: #ffffff;
+    --surface-secondary: #f8fafc;
+
+    /* Textos */
+
+    --text-primary: #1e293b;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+
+    /* Bordes */
+
+    --border: #e2e8f0;
+    --border-dark: #cbd5e1;
+
+    /* Sombras */
+
+    --shadow-sm: 0 2px 5px rgba(15, 23, 42, 0.05);
+
+    --shadow-md: 0 5px 15px rgba(15, 23, 42, 0.08);
+
+    --shadow-lg: 0 12px 30px rgba(15, 23, 42, 0.12);
+
+    /* Dimensiones */
+
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+
+    --transition: all 0.2s ease;
+
+}
+
+
+/* =========================================================
+   02. CONFIGURACIÓN GENERAL
+   ========================================================= */
+
+* {
+
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+
+}
+
+
+html {
+
+    scroll-behavior: smooth;
+
+}
+
+
+body {
+
+    font-family: 'Inter', Arial, sans-serif;
+
+    background-color: var(--background);
+
+    color: var(--text-primary);
+
+    font-size: 14px;
+
+    line-height: 1.6;
+
+    min-height: 100vh;
+
+}
+
+
+button,
+input,
+select {
+
+    font-family: inherit;
+    font-size: 14px;
+
+}
+
+
+button {
+
+    cursor: pointer;
+
+}
+
+
+button:disabled {
+
+    opacity: 0.5;
+
+    cursor: not-allowed;
+
+}
+
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+
+    outline: 3px solid rgba(37, 99, 235, 0.35);
+
+    outline-offset: 2px;
+
+}
+
+
+[hidden] {
+
+    display: none !important;
+
+}
+
+
+a {
+
+    color: var(--secondary);
+
+    text-decoration: none;
+
+}
+
+
+h1,
+h2,
+h3,
+h4 {
+
+    line-height: 1.3;
+
+}
+
+
+.app-container {
+
+    min-height: 100vh;
+
+    display: flex;
+
+    flex-direction: column;
+
+}
+
+
+/* =========================================================
+   03. ENCABEZADO PRINCIPAL
+   ========================================================= */
+
+.main-header {
+
+    background: linear-gradient(
+        135deg,
+        var(--primary-dark),
+        var(--primary),
+        var(--primary-light)
+    );
+
+    color: #ffffff;
+
+    padding: 24px 35px;
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    gap: 25px;
+
+    box-shadow: var(--shadow-md);
+
+}
+
+
+.brand {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 18px;
+
+}
+
+
+.brand-logo {
+
+    width: 65px;
+
+    height: 65px;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    background: rgba(255, 255, 255, 0.12);
+
+    border: 2px solid rgba(255, 255, 255, 0.7);
+
+    border-radius: 12px;
+
+    font-size: 29px;
+
+    font-weight: 800;
+
+    letter-spacing: -1px;
+
+}
+
+
+.brand-text h1 {
+
+    font-size: 28px;
+
+    font-weight: 800;
+
+    letter-spacing: 1px;
+
+    margin-bottom: 3px;
+
+}
+
+
+.brand-text p {
+
+    font-size: 13px;
+
+    color: #cbd5e1;
+
+    letter-spacing: 0.4px;
+
+}
+
+
+.header-info {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 25px;
+
+}
+
+
+.cutoff-info {
+
+    display: flex;
+
+    flex-direction: column;
+
+    text-align: right;
+
+}
+
+
+.cutoff-info span {
+
+    font-size: 11px;
+
+    color: #cbd5e1;
+
+    text-transform: uppercase;
+
+    letter-spacing: 0.7px;
+
+}
+
+
+.cutoff-info strong {
+
+    font-size: 17px;
+
+    font-weight: 700;
+
+    color: #ffffff;
+
+}
+
+
+/* =========================================================
+   04. CONTENEDOR PRINCIPAL
+   ========================================================= */
+
+.main-content {
+
+    width: 100%;
+
+    max-width: 1920px;
+
+    margin: 0 auto;
+
+    padding: 28px;
+
+    flex: 1;
+
+}
+
+
+.section-heading {
+
+    margin-bottom: 20px;
+
+}
+
+
+.section-heading h2 {
+
+    font-size: 20px;
+
+    font-weight: 700;
+
+    color: var(--primary);
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+}
+
+
+.section-heading h2 i {
+
+    color: var(--secondary);
+
+    font-size: 18px;
+
+}
+
+
+.section-heading p {
+
+    margin-top: 5px;
+
+    font-size: 13px;
+
+    color: var(--text-muted);
+
+}
+
+
+/* =========================================================
+   05. BOTONES
+   ========================================================= */
+
+.btn-primary,
+.btn-secondary,
+.btn-export {
+
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 8px;
+
+    padding: 11px 17px;
+
+    border-radius: var(--radius-sm);
+
+    font-weight: 600;
+
+    white-space: nowrap;
+
+    transition: var(--transition);
+
+    min-height: 43px;
+
+}
+
+
+.btn-primary {
+
+    background: var(--secondary);
+
+    color: #ffffff;
+
+    border: 1px solid var(--secondary);
+
+}
+
+
+.btn-primary:hover:not(:disabled) {
+
+    background: #1d4ed8;
+
+    border-color: #1d4ed8;
+
+    box-shadow: var(--shadow-md);
+
+}
+
+
+.btn-secondary {
+
+    background: #ffffff;
+
+    color: var(--text-secondary);
+
+    border: 1px solid var(--border-dark);
+
+}
+
+
+.btn-secondary:hover:not(:disabled) {
+
+    background: #eff6ff;
+
+    border-color: var(--secondary);
+
+    color: var(--secondary);
+
+}
+
+
+.btn-export {
+
+    background: var(--success);
+
+    color: #ffffff;
+
+    border: 1px solid var(--success);
+
+}
+
+
+.btn-export:hover:not(:disabled) {
+
+    background: #047857;
+
+    border-color: #047857;
+
+}
+
+
+/* =========================================================
+   06. FILTROS PRINCIPALES
+   ========================================================= */
+
+.filters-section {
+
+    background: var(--surface);
+
+    padding: 22px;
+
+    border-radius: var(--radius-lg);
+
+    border: 1px solid var(--border);
+
+    box-shadow: var(--shadow-sm);
+
+    margin-bottom: 20px;
+
+}
+
+
+.filters-grid {
+
+    display: grid;
+
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(180px, 1fr)
+    );
+
+    gap: 16px;
+
+    align-items: end;
+
+}
+
+
+.filter-group {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 7px;
+
+    min-width: 0;
+
+}
+
+
+.filter-group label {
+
+    font-size: 12px;
+
+    font-weight: 700;
+
+    color: var(--text-secondary);
+
+}
+
+
+.filter-group select,
+.filter-group input {
+
+    width: 100%;
+
+    min-width: 0;
+
+    min-height: 43px;
+
+    padding: 10px 12px;
+
+    border: 1px solid var(--border-dark);
+
+    border-radius: var(--radius-sm);
+
+    background: #ffffff;
+
+    color: var(--text-primary);
+
+    transition: var(--transition);
+
+}
+
+
+.filter-group select:hover,
+.filter-group input:hover {
+
+    border-color: #94a3b8;
+
+}
+
+
+.filter-group select:focus,
+.filter-group input:focus {
+
+    border-color: var(--secondary);
+
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.10);
+
+}
+
+
+.filter-group input::placeholder {
+
+    color: #94a3b8;
+
+    font-size: 12px;
+
+}
+
+
+.filter-actions {
+
+    justify-content: end;
+
+}
+
+
+.filter-actions button {
+
+    width: 100%;
+
+}
+
+
+/* =========================================================
+   07. INFORMACIÓN DEL PERIODO
+   ========================================================= */
+
+.period-banner {
+
+    display: grid;
+
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    gap: 20px;
+
+    padding: 17px 22px;
+
+    margin-bottom: 28px;
+
+    background: #eaf1fb;
+
+    border: 1px solid #dbeafe;
+
+    border-left: 5px solid var(--secondary);
+
+    border-radius: var(--radius-md);
+
+}
+
+
+.period-banner > div {
+
+    display: flex;
+
+    flex-direction: column;
+
+    min-width: 0;
+
+}
+
+
+.period-label {
+
+    font-size: 11px;
+
+    color: var(--text-muted);
+
+    font-weight: 600;
+
+    text-transform: uppercase;
+
+    letter-spacing: 0.5px;
+
+}
+
+
+.period-banner strong {
+
+    color: var(--primary);
+
+    font-size: 14px;
+
+    font-weight: 700;
+
+    overflow-wrap: anywhere;
+
+}
+
+
+/* =========================================================
+   08. INDICADORES FINANCIEROS PRINCIPALES
+   ========================================================= */
+
+.kpi-grid {
+
+    display: grid;
+
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    gap: 18px;
+
+    margin-bottom: 24px;
+
+}
+
+
+.kpi-card {
+
+    --kpi-color: var(--primary);
+
+    --kpi-background: #f1f5f9;
+
+    position: relative;
+
+    background: var(--surface);
+
+    padding: 20px;
+
+    min-height: 155px;
+
+    border: 1px solid var(--border);
+
+    border-top: 4px solid var(--kpi-color);
+
+    border-radius: var(--radius-lg);
+
+    box-shadow: var(--shadow-sm);
+
+    transition: var(--transition);
+
+    min-width: 0;
+
+}
+
+
+.kpi-card:hover {
+
+    transform: translateY(-3px);
+
+    box-shadow: var(--shadow-lg);
+
+}
+
+
+.kpi-header {
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: flex-start;
+
+    gap: 10px;
+
+    margin-bottom: 16px;
+
+}
+
+
+.kpi-header span {
+
+    font-size: 12px;
+
+    font-weight: 700;
+
+    color: var(--text-secondary);
+
+    text-transform: uppercase;
+
+    letter-spacing: 0.3px;
+
+}
+
+
+.kpi-header i {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    width: 35px;
+
+    height: 35px;
+
+    flex-shrink: 0;
+
+    color: var(--kpi-color);
+
+    background: var(--kpi-background);
+
+    border-radius: 9px;
+
+    font-size: 17px;
+
+}
+
+
+.kpi-card h3 {
+
+    font-size: clamp(18px, 1.5vw, 28px);
+
+    font-weight: 800;
+
+    color: var(--kpi-color);
+
+    letter-spacing: -0.8px;
+
+    font-variant-numeric: tabular-nums;
+
+    overflow-wrap: anywhere;
+
+    margin-bottom: 9px;
+
+}
+
+
+.kpi-card p {
+
+    font-size: 11px;
+
+    color: var(--text-muted);
+
+    line-height: 1.5;
+
+}
+
+
+/* =========================================================
+   09. COLORES INDIVIDUALES DE LOS INDICADORES
+   ========================================================= */
+
+
+/* Ingresos */
+
+.kpi-card.ingresos {
+
+    --kpi-color: #059669;
+
+    --kpi-background: #ecfdf5;
+
+}
+
+
+/* Costos */
+
+.kpi-card.costos {
+
+    --kpi-color: #2563eb;
+
+    --kpi-background: #eff6ff;
+
+}
+
+
+/* Gastos */
+
+.kpi-card.gastos {
+
+    --kpi-color: #ea580c;
+
+    --kpi-background: #fff7ed;
+
+}
+
+
+/* Utilidad antes de impuestos */
+
+.kpi-card.utilidad {
+
+    --kpi-color: #047857;
+
+    --kpi-background: #ecfdf5;
+
+}
+
+
+/* Gasto no deducible - Cuenta 53 */
+
+.kpi-card.no-deducible {
+
+    --kpi-color: #d97706;
+
+    --kpi-background: #fffbeb;
+
+    background: #fffdf7;
+
+}
+
+
+/* Base gravable */
+
+.kpi-card.base-gravable {
+
+    --kpi-color: #7c3aed;
+
+    --kpi-background: #f5f3ff;
+
+}
+
+
+/* Impuesto de renta */
+
+.kpi-card.impuesto {
+
+    --kpi-color: #dc2626;
+
+    --kpi-background: #fef2f2;
+
+    background: #fffafa;
+
+}
+
+
+/* Utilidad neta proyectada */
+
+.kpi-card.utilidad-neta {
+
+    --kpi-color: #047857;
+
+    --kpi-background: #d1fae5;
+
+    background: linear-gradient(
+        135deg,
+        #ffffff,
+        #ecfdf5
+    );
+
+}
+
+
+/* Activos */
+
+.kpi-card.activos {
+
+    --kpi-color: #2563eb;
+
+    --kpi-background: #eff6ff;
+
+}
+
+
+/* Pasivos */
+
+.kpi-card.pasivos {
+
+    --kpi-color: #dc2626;
+
+    --kpi-background: #fef2f2;
+
+}
+
+
+/* Patrimonio */
+
+.kpi-card.patrimonio {
+
+    --kpi-color: #059669;
+
+    --kpi-background: #ecfdf5;
+
+}
+
+
+/* Ecuación contable */
+
+.kpi-card.balance {
+
+    --kpi-color: #7c3aed;
+
+    --kpi-background: #f5f3ff;
+
+}
+
+
+/* =========================================================
+   10. INDICADORES DE RENTABILIDAD Y ENDEUDAMIENTO
+   ========================================================= */
+
+.ratios-grid {
+
+    display: grid;
+
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(220px, 1fr)
+    );
+
+    gap: 16px;
+
+    margin-bottom: 26px;
+
+}
+
+
+.ratio-card {
+
+    background: var(--surface);
+
+    padding: 17px 19px;
+
+    border: 1px solid var(--border);
+
+    border-radius: var(--radius-md);
+
+    box-shadow: var(--shadow-sm);
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 7px;
+
+}
+
+
+.ratio-card span {
+
+    color: var(--text-secondary);
+
+    font-size: 12px;
+
+    font-weight: 600;
+
+}
+
+
+.ratio-card strong {
+
+    font-size: 26px;
+
+    font-weight: 800;
+
+    color: var(--primary);
+
+    font-variant-numeric: tabular-nums;
+
+}
+
+
+.ratio-card p {
+
+    font-size: 11px;
+
+    color: var(--text-muted);
+
+}
+
+
+/* =========================================================
+   11. PANELES GENERALES
+   ========================================================= */
+
+.panel {
+
+    background: var(--surface);
+
+    padding: 23px;
+
+    margin-bottom: 24px;
+
+    border: 1px solid var(--border);
+
+    border-radius: var(--radius-lg);
+
+    box-shadow: var(--shadow-sm);
+
+    min-width: 0;
+
+}
+
+
+.panel-heading {
+
+    margin-bottom: 18px;
+
+}
+
+
+.panel-heading h3 {
+
+    color: var(--primary);
+
+    font-size: 16px;
+
+    font-weight: 700;
+
+}
+
+
+.panel-heading p {
+
+    font-size: 12px;
+
+    margin-top: 4px;
+
+    color: var(--text-muted);
+
+}
+
+
+/* =========================================================
+   12. PANEL DE IMPUESTO DE RENTA
+   ========================================================= */
+
+.renta-panel {
+
+    border-left: 5px solid var(--purple);
+
+}
+
+
+.renta-table {
+
+    width: 100%;
+
+    max-width: 1100px;
+
+    margin: 0 auto;
+
+}
+
+
+.renta-table thead th {
+
+    background: var(--primary);
+
+}
+
+
+.renta-table tbody td:first-child {
+
+    text-align: left;
+
+}
+
+
+.renta-table tbody td:last-child {
+
+    text-align: right;
+
+    font-weight: 600;
+
+    font-size: 14px;
+
+}
+
+
+.renta-table tbody tr td {
+
+    padding: 13px 16px;
+
+}
+
+
+.renta-table .subtotal-row td {
+
+    background: #eff6ff;
+
+    color: var(--primary);
+
+    font-weight: 700;
+
+}
+
+
+.renta-table .adjustment-row td {
+
+    background: var(--warning-light);
+
+    color: #92400e;
+
+    font-weight: 700;
+
+}
+
+
+.renta-table .tax-row td {
+
+    background: var(--danger-light);
+
+    color: #b91c1c;
+
+    font-weight: 800;
+
+    border-top: 2px solid #fecaca;
+
+}
+
+
+.renta-table .total-row td {
+
+    background: #dcfce7;
+
+    color: #166534;
+
+    font-weight: 800;
+
+    font-size: 15px;
+
+    border-top: 2px solid #86efac;
+
+}
+
+
+.information-note {
+
+    display: flex;
+
+    align-items: flex-start;
+
+    gap: 12px;
+
+    padding: 14px 17px;
+
+    margin-top: 20px;
+
+    border-radius: var(--radius-sm);
+
+    background: var(--info-light);
+
+    border: 1px solid #bae6fd;
+
+}
+
+
+.information-note i {
+
+    color: var(--info);
+
+    font-size: 17px;
+
+    margin-top: 3px;
+
+}
+
+
+.information-note p {
+
+    font-size: 12px;
+
+    line-height: 1.7;
+
+    color: #075985;
+
+}
+
+
+/* =========================================================
+   13. GRÁFICOS FINANCIEROS
+   ========================================================= */
+
+.charts-grid {
+
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 22px;
+
+    margin-bottom: 24px;
+
+}
+
+
+.chart-panel {
+
+    margin-bottom: 0;
+
+    min-width: 0;
+
+}
+
+
+.chart-container {
+
+    position: relative;
+
+    width: 100%;
+
+    height: 310px;
+
+    min-width: 0;
+
+}
+
+
+.chart-container canvas {
+
+    display: block;
+
+    max-width: 100%;
+
+}
+
+
+.chart-large {
+
+    height: 400px;
+
+}
+
+
+.full-width {
+
+    grid-column: 1 / -1;
+
+}
+
+
+/* =========================================================
+   14. TABLAS FINANCIERAS
+   ========================================================= */
+
+.table-responsive {
+
+    width: 100%;
+
+    max-width: 100%;
+
+    overflow-x: auto;
+
+    border: 1px solid var(--border);
+
+    border-radius: var(--radius-md);
+
+    scrollbar-width: thin;
+
+    scrollbar-color: #94a3b8 #f1f5f9;
+
+}
+
+
+.financial-table {
+
+    width: 100%;
+
+    border-collapse: separate;
+
+    border-spacing: 0;
+
+    font-size: 12px;
+
+    font-variant-numeric: tabular-nums;
+
+}
+
+
+.financial-table thead th {
+
+    background: var(--primary);
+
+    color: #ffffff;
+
+    font-size: 11px;
+
+    font-weight: 600;
+
+    padding: 14px 12px;
+
+    text-align: right;
+
+    vertical-align: middle;
+
+    white-space: nowrap;
+
+    border-right: 1px solid rgba(255, 255, 255, 0.10);
+
+}
+
+
+.financial-table thead th:first-child {
+
+    text-align: left;
+
+}
+
+
+.financial-table tbody td {
+
+    padding: 11px 12px;
+
+    border-bottom: 1px solid var(--border);
+
+    color: var(--text-primary);
+
+    text-align: right;
+
+    white-space: nowrap;
+
+    background: #ffffff;
+
+}
+
+
+.financial-table tbody td:first-child {
+
+    text-align: left;
+
+    font-weight: 600;
+
+}
+
+
+.financial-table tbody tr:nth-child(even) td {
+
+    background: #f8fafc;
+
+}
+
+
+.financial-table tbody tr:hover td {
+
+    background: #eff6ff;
+
+}
+
+
+.financial-table tbody tr:last-child td {
+
+    border-bottom: none;
+
+}
+
+
+.financial-table tfoot td,
+.financial-table tfoot th {
+
+    background: var(--primary);
+
+    color: #ffffff;
+
+    padding: 13px 12px;
+
+    font-weight: 700;
+
+    text-align: right;
+
+    white-space: nowrap;
+
+}
+
+
+.financial-table tfoot td:first-child,
+.financial-table tfoot th:first-child {
+
+    text-align: left;
+
+}
+
+
+.financial-table .subtotal-row td {
+
+    background: #eaf1fb;
+
+    font-weight: 700;
+
+    color: var(--primary);
+
+}
+
+
+.financial-table .adjustment-row td {
+
+    background: var(--warning-light);
+
+    color: #92400e;
+
+    font-weight: 600;
+
+}
+
+
+.financial-table .tax-row td {
+
+    background: var(--danger-light);
+
+    color: #b91c1c;
+
+    font-weight: 700;
+
+}
+
+
+.financial-table .total-row td {
+
+    background: var(--primary);
+
+    color: #ffffff;
+
+    font-weight: 700;
+
+}
+
+
+/* Restaurar el resaltado especial de la utilidad neta */
+
+.renta-table .total-row td {
+
+    background: #dcfce7;
+
+    color: #166534;
+
+}
+
+
+/* Mantener colores especiales al pasar el cursor */
+
+.financial-table .subtotal-row:hover td {
+
+    background: #dbeafe;
+
+}
+
+
+.financial-table .adjustment-row:hover td {
+
+    background: #fef3c7;
+
+}
+
+
+.financial-table .tax-row:hover td {
+
+    background: #fee2e2;
+
+}
+
+
+.financial-table .total-row:hover td {
+
+    background: var(--primary-light);
+
+    color: #ffffff;
+
+}
+
+
+.renta-table .total-row:hover td {
+
+    background: #bbf7d0;
+
+    color: #166534;
+
+}
+
+
+/* =========================================================
+   15. TABLA COMPARATIVA ENTRE EMPRESAS
+   ========================================================= */
+
+#tablaComparativoEmpresas {
+
+    min-width: 1300px;
+
+}
+
+
+#tablaComparativoEmpresas tbody td:nth-child(5) {
+
+    font-weight: 700;
+
+    color: #047857;
+
+}
+
+
+#tablaComparativoEmpresas tbody td:nth-child(6) {
+
+    color: #b45309;
+
+    font-weight: 600;
+
+}
+
+
+#tablaComparativoEmpresas tbody td:nth-child(7) {
+
+    color: #7c3aed;
+
+    font-weight: 600;
+
+}
+
+
+#tablaComparativoEmpresas tbody td:nth-child(8) {
+
+    color: #b91c1c;
+
+    font-weight: 700;
+
+}
+
+
+#tablaComparativoEmpresas tbody td:nth-child(9) {
+
+    color: #047857;
+
+    font-weight: 800;
+
+}
+
+
+#tablaComparativoEF {
+
+    min-width: 850px;
+
+}
+
+
+/* =========================================================
+   16. TABLAS MES A MES
+   ========================================================= */
+
+.monthly-table {
+
+    min-width: 1500px;
+
+}
+
+
+.monthly-table thead th:first-child,
+.monthly-table tbody td:first-child {
+
+    position: sticky;
+
+    left: 0;
+
+    z-index: 2;
+
+    min-width: 240px;
+
+    text-align: left;
+
+    border-right: 1px solid var(--border-dark);
+
+}
+
+
+.monthly-table thead th:first-child {
+
+    background: var(--primary);
+
+    z-index: 3;
+
+}
+
+
+.monthly-table tbody td:first-child {
+
+    font-weight: 600;
+
+}
+
+
+.monthly-table thead th:last-child {
+
+    background: #1d4ed8;
+
+}
+
+
+.monthly-table tbody td:last-child {
+
+    background: #eaf1fb;
+
+    color: var(--primary);
+
+    font-weight: 800;
+
+    border-left: 2px solid #bfdbfe;
+
+}
+
+
+#tablaMensualRenta {
+
+    min-width: 1150px;
+
+}
+
+
+#tablaMensualRenta tbody td:nth-child(3) {
+
+    color: #b45309;
+
+    font-weight: 600;
+
+}
+
+
+#tablaMensualRenta tbody td:nth-child(4) {
+
+    color: #7c3aed;
+
+    font-weight: 600;
+
+}
+
+
+#tablaMensualRenta tbody td:nth-child(6),
+#tablaMensualRenta tbody td:nth-child(7) {
+
+    color: #b91c1c;
+
+    font-weight: 700;
+
+}
+
+
+#tablaMensualRenta tbody td:nth-child(8) {
+
+    color: #047857;
+
+    font-weight: 700;
+
+}
+
+
+#tablaMensualEF {
+
+    min-width: 1000px;
+
+}
+
+
+/* =========================================================
+   17. ANÁLISIS DE CUENTAS CONTABLES
+   ========================================================= */
+
+.accounts-panel {
+
+    margin-top: 25px;
+
+}
+
+
+.account-filters {
+
+    display: grid;
+
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(175px, 1fr)
+    );
+
+    gap: 14px;
+
+    align-items: end;
+
+    margin-bottom: 20px;
+
+}
+
+
+.account-filters button {
+
+    width: 100%;
+
+}
+
+
+.table-info {
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    gap: 10px;
+
+    padding: 12px 15px;
+
+    margin-bottom: 12px;
+
+    background: var(--surface-secondary);
+
+    border: 1px solid var(--border);
+
+    border-radius: var(--radius-sm);
+
+    font-size: 12px;
+
+    color: var(--text-secondary);
+
+}
+
+
+#cantidadRegistros {
+
+    font-weight: 700;
+
+}
+
+
+#columnaOrigen {
+
+    color: var(--secondary);
+
+    font-weight: 600;
+
+}
+
+
+#tablaDetalleCuentas {
+
+    min-width: 1150px;
+
+}
+
+
+#tablaDetalleCuentas th,
+#tablaDetalleCuentas td {
+
+    text-align: left;
+
+}
+
+
+#tablaDetalleCuentas th:last-child,
+#tablaDetalleCuentas td:last-child {
+
+    text-align: right;
+
+}
+
+
+#tablaDetalleCuentas tbody td:nth-child(3) {
+
+    font-weight: 700;
+
+    color: var(--primary);
+
+}
+
+
+#tablaDetalleCuentas tbody td:nth-child(4),
+#tablaDetalleCuentas tbody td:nth-child(6) {
+
+    white-space: normal;
+
+    min-width: 180px;
+
+    max-width: 300px;
+
+    overflow-wrap: anywhere;
+
+}
+
+
+#tablaDetalleCuentas tbody td:last-child {
+
+    font-weight: 600;
+
+}
+
+
+/* =========================================================
+   18. PAGINACIÓN
+   ========================================================= */
+
+.pagination {
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    gap: 18px;
+
+    margin-top: 20px;
+
+}
+
+
+.pagination button {
+
+    min-height: 38px;
+
+    padding: 8px 13px;
+
+    font-size: 12px;
+
+}
+
+
+#infoPagina {
+
+    font-size: 12px;
+
+    color: var(--text-secondary);
+
+    font-weight: 600;
+
+}
+
+
+/* =========================================================
+   19. COLORES DE VALORES FINANCIEROS
+   ========================================================= */
+
+.financial-table td.positive,
+.financial-table td.valor-positivo,
+.positive,
+.valor-positivo,
+.text-success {
+
+    color: var(--success) !important;
+
+    font-weight: 700;
+
+}
+
+
+.financial-table td.negative,
+.financial-table td.valor-negativo,
+.negative,
+.valor-negativo,
+.text-danger {
+
+    color: var(--danger) !important;
+
+    font-weight: 700;
+
+}
+
+
+.text-warning {
+
+    color: var(--warning) !important;
+
+    font-weight: 700;
+
+}
+
+
+.text-muted {
+
+    color: var(--text-muted) !important;
+
+}
+
+
+.financial-table td.zero,
+.financial-table td.valor-cero,
+.zero,
+.valor-cero {
+
+    color: #94a3b8 !important;
+
+}
+
+
+/* =========================================================
+   20. ESTADOS Y ETIQUETAS
+   ========================================================= */
+
+.badge {
+
+    display: inline-flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    padding: 4px 9px;
+
+    font-size: 10px;
+
+    font-weight: 700;
+
+    border-radius: 20px;
+
+}
+
+
+.badge-success {
+
+    background: #dcfce7;
+
+    color: #166534;
+
+}
+
+
+.badge-danger {
+
+    background: #fee2e2;
+
+    color: #991b1b;
+
+}
+
+
+.badge-warning {
+
+    background: #fef3c7;
+
+    color: #92400e;
+
+}
+
+
+.badge-info {
+
+    background: #dbeafe;
+
+    color: #1e40af;
+
+}
+
+
+/* =========================================================
+   21. MENSAJE DE CARGA
+   ========================================================= */
+
+.loading-container {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 15px;
+
+    padding: 20px;
+
+    margin-bottom: 20px;
+
+    background: #ffffff;
+
+    border: 1px solid var(--border);
+
+    border-radius: var(--radius-md);
+
+}
+
+
+.loading-container p {
+
+    color: var(--text-secondary);
+
+    font-weight: 500;
+
+    font-size: 13px;
+
+}
+
+
+.spinner {
+
+    width: 27px;
+
+    height: 27px;
+
+    border: 3px solid #dbeafe;
+
+    border-top-color: var(--secondary);
+
+    border-radius: 50%;
+
+    animation: spin 0.8s linear infinite;
+
+}
+
+
+@keyframes spin {
+
+    from {
+
+        transform: rotate(0deg);
+
+    }
+
+    to {
+
+        transform: rotate(360deg);
+
+    }
+
+}
+
+
+/* =========================================================
+   22. MENSAJES DE ERROR
+   ========================================================= */
+
+.error-container {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 12px;
+
+    background: var(--danger-light);
+
+    color: #991b1b;
+
+    border: 1px solid #fecaca;
+
+    border-left: 4px solid var(--danger);
+
+    border-radius: var(--radius-md);
+
+    padding: 16px 20px;
+
+    margin-bottom: 20px;
+
+    font-size: 13px;
+
+    font-weight: 500;
+
+}
+
+
+.error-container i {
+
+    font-size: 18px;
+
+    flex-shrink: 0;
+
+}
+
+
+#errorMessage {
+
+    overflow-wrap: anywhere;
+
+}
+
+
+.no-data,
+.empty-state {
+
+    padding: 30px !important;
+
+    text-align: center !important;
+
+    color: var(--text-muted) !important;
+
+    font-size: 13px;
+
+}
+
+
+/* =========================================================
+   23. METODOLOGÍA FINANCIERA
+   ========================================================= */
+
+.methodology-panel {
+
+    background: #f8fafc;
+
+}
+
+
+.methodology-panel summary {
+
+    font-size: 14px;
+
+    color: var(--primary);
+
+    font-weight: 700;
+
+    cursor: pointer;
+
+    list-style: none;
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+}
+
+
+.methodology-panel summary::-webkit-details-marker {
+
+    display: none;
+
+}
+
+
+.methodology-panel summary::after {
+
+    content: "+";
+
+    margin-left: auto;
+
+    font-size: 22px;
+
+    color: var(--secondary);
+
+}
+
+
+.methodology-panel details[open] summary::after {
+
+    content: "−";
+
+}
+
+
+.methodology-panel summary i {
+
+    color: var(--secondary);
+
+}
+
+
+.methodology-content {
+
+    border-top: 1px solid var(--border);
+
+    margin-top: 15px;
+
+    padding-top: 18px;
+
+}
+
+
+.methodology-content h3 {
+
+    color: var(--primary);
+
+    font-size: 14px;
+
+    margin-top: 15px;
+
+    margin-bottom: 5px;
+
+}
+
+
+.methodology-content h3:first-child {
+
+    margin-top: 0;
+
+}
+
+
+.methodology-content p {
+
+    color: var(--text-secondary);
+
+    font-size: 13px;
+
+    line-height: 1.8;
+
+}
+
+
+/* =========================================================
+   24. PIE DE PÁGINA
+   ========================================================= */
+
+.main-footer {
+
+    background: var(--primary-dark);
+
+    color: #cbd5e1;
+
+    padding: 23px 30px;
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    gap: 20px;
+
+}
+
+
+.main-footer strong {
+
+    color: #ffffff;
+
+    font-size: 15px;
+
+    letter-spacing: 0.5px;
+
+}
+
+
+.main-footer p {
+
+    font-size: 11px;
+
+    margin-top: 4px;
+
+}
+
+
+.main-footer > div:last-child {
+
+    text-align: right;
+
+}
+
+
+#ultimaActualizacion {
+
+    color: #ffffff;
+
+    font-weight: 600;
+
+}
+
+
+/* =========================================================
+   25. BARRAS DE DESPLAZAMIENTO
+   ========================================================= */
+
+::-webkit-scrollbar {
+
+    width: 8px;
+
+    height: 8px;
+
+}
+
+
+::-webkit-scrollbar-track {
+
+    background: #f1f5f9;
+
+}
+
+
+::-webkit-scrollbar-thumb {
+
+    background: #94a3b8;
+
+    border-radius: 10px;
+
+}
+
+
+::-webkit-scrollbar-thumb:hover {
+
+    background: #64748b;
+
+}
+
+
+/* =========================================================
+   26. PANTALLAS GRANDES
+   ========================================================= */
+
+@media screen and (min-width: 1600px) {
+
+    .main-content {
+
+        padding: 32px;
+
+    }
+
+    .kpi-card {
+
+        padding: 24px;
+
+        min-height: 165px;
+
+    }
+
+    .kpi-card h3 {
+
+        font-size: 29px;
+
+    }
+
+    .chart-container {
+
+        height: 360px;
+
+    }
+
+    .chart-large {
+
+        height: 450px;
+
+    }
+
+    .financial-table {
+
+        font-size: 13px;
+
+    }
+
+}
+
+
+/* =========================================================
+   27. COMPUTADORES PORTÁTILES
+   ========================================================= */
+
+@media screen and (max-width: 1200px) {
+
+    .main-content {
+
+        padding: 22px;
+
+    }
+
+    .kpi-grid {
+
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+
+        gap: 15px;
+
+    }
+
+    .kpi-card h3 {
+
+        font-size: 23px;
+
+    }
+
+    .filters-grid {
+
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    }
+
+    .chart-container {
+
+        height: 290px;
+
+    }
+
+    .chart-large {
+
+        height: 370px;
+
+    }
+
+}
+
+
+/* =========================================================
+   28. TABLETAS
+   ========================================================= */
+
+@media screen and (max-width: 900px) {
+
+    .main-header {
+
+        padding: 20px;
+
+        flex-wrap: wrap;
+
+    }
+
+    .header-info {
+
+        width: 100%;
+
+        justify-content: space-between;
+
+    }
+
+    .cutoff-info {
+
+        text-align: left;
+
+    }
+
+    .main-content {
+
+        padding: 17px;
+
+    }
+
+    .kpi-grid {
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    }
+
+    .filters-grid {
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    }
+
+    .charts-grid {
+
+        grid-template-columns: 1fr;
+
+        gap: 17px;
+
+    }
+
+    .chart-container {
+
+        height: 330px;
+
+    }
+
+    .chart-large {
+
+        height: 380px;
+
+    }
+
+    .period-banner {
+
+        gap: 12px;
+
+    }
+
+    .period-banner strong {
+
+        font-size: 12px;
+
+    }
+
+    .section-heading h2 {
+
+        font-size: 18px;
+
+    }
+
+}
+
+
+/* =========================================================
+   29. DISPOSITIVOS MÓVILES
+   ========================================================= */
+
+@media screen and (max-width: 600px) {
+
+    body {
+
+        font-size: 13px;
+
+    }
+
+    .main-header {
+
+        padding: 16px;
+
+        gap: 17px;
+
+    }
+
+    .brand {
+
+        gap: 12px;
+
+    }
+
+    .brand-logo {
+
+        width: 48px;
+
+        height: 48px;
+
+        font-size: 23px;
+
+    }
+
+    .brand-text h1 {
+
+        font-size: 21px;
+
+    }
+
+    .brand-text p {
+
+        font-size: 11px;
+
+    }
+
+    .header-info {
+
+        gap: 10px;
+
+        flex-wrap: wrap;
+
+    }
+
+    .cutoff-info strong {
+
+        font-size: 13px;
+
+    }
+
+    .header-info button {
+
+        font-size: 11px;
+
+        padding: 9px 12px;
+
+    }
+
+    .main-content {
+
+        padding: 12px;
+
+    }
+
+    .filters-section,
+    .panel {
+
+        padding: 15px;
+
+        border-radius: 10px;
+
+    }
+
+    .filters-grid {
+
+        grid-template-columns: 1fr;
+
+        gap: 12px;
+
+    }
+
+    .period-banner {
+
+        grid-template-columns: 1fr;
+
+        gap: 10px;
+
+        padding: 14px;
+
+    }
+
+    .period-banner > div:not(:last-child) {
+
+        border-bottom: 1px solid #dbeafe;
+
+        padding-bottom: 8px;
+
+    }
+
+    .kpi-grid {
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        gap: 10px;
+
+    }
+
+    .kpi-card {
+
+        padding: 13px;
+
+        min-height: 145px;
+
+    }
+
+    .kpi-header {
+
+        margin-bottom: 11px;
+
+    }
+
+    .kpi-header span {
+
+        font-size: 10px;
+
+    }
+
+    .kpi-header i {
+
+        width: 27px;
+
+        height: 27px;
+
+        font-size: 12px;
+
+    }
+
+    .kpi-card h3 {
+
+        font-size: 17px;
+
+        letter-spacing: -0.5px;
+
+    }
+
+    .kpi-card p {
+
+        font-size: 10px;
+
+    }
+
+    .ratios-grid {
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        gap: 10px;
+
+    }
+
+    .ratio-card {
+
+        padding: 13px;
+
+    }
+
+    .ratio-card strong {
+
+        font-size: 22px;
+
+    }
+
+    .ratio-card span {
+
+        font-size: 11px;
+
+    }
+
+    .ratio-card p {
+
+        font-size: 10px;
+
+    }
+
+    .section-heading h2 {
+
+        font-size: 16px;
+
+    }
+
+    .section-heading p {
+
+        font-size: 11px;
+
+    }
+
+    .chart-container {
+
+        height: 280px;
+
+    }
+
+    .chart-large {
+
+        height: 340px;
+
+    }
+
+    .panel-heading h3 {
+
+        font-size: 14px;
+
+    }
+
+    .account-filters {
+
+        grid-template-columns: 1fr;
+
+    }
+
+    .table-info {
+
+        flex-direction: column;
+
+        align-items: flex-start;
+
+        font-size: 11px;
+
+    }
+
+    .pagination {
+
+        gap: 8px;
+
+    }
+
+    .pagination button {
+
+        padding: 8px 10px;
+
+        font-size: 11px;
+
+    }
+
+    #infoPagina {
+
+        font-size: 11px;
+
+    }
+
+    .renta-table {
+
+        min-width: 420px;
+
+    }
+
+    .renta-table tbody td {
+
+        font-size: 11px;
+
+        padding: 10px;
+
+    }
+
+    .information-note {
+
+        padding: 10px;
+
+    }
+
+    .information-note p {
+
+        font-size: 11px;
+
+    }
+
+    .main-footer {
+
+        flex-direction: column;
+
+        text-align: center;
+
+        padding: 20px 15px;
+
+    }
+
+    .main-footer > div:last-child {
+
+        text-align: center;
+
+    }
+
+}
+
+
+/* =========================================================
+   30. DISPOSITIVOS MÓVILES PEQUEÑOS
+   ========================================================= */
+
+@media screen and (max-width: 380px) {
+
+    .kpi-grid,
+    .ratios-grid {
+
+        grid-template-columns: 1fr;
+
+    }
+
+    .kpi-card {
+
+        min-height: 125px;
+
+    }
+
+    .kpi-card h3 {
+
+        font-size: 23px;
+
+    }
+
+}
+
+
+/* =========================================================
+   31. ACCESIBILIDAD DE ANIMACIONES
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    html {
+
+        scroll-behavior: auto;
+
+    }
+
+    *,
+    *::before,
+    *::after {
+
+        transition: none !important;
+
+        animation-duration: 0.01ms !important;
+
+    }
+
+}
+
+
+/* =========================================================
+   32. IMPRESIÓN DEL INFORME FINANCIERO
+   ========================================================= */
+
+@media print {
+
+    @page {
+
+        size: A4 landscape;
+
+        margin: 10mm;
+
+    }
+
+    body {
+
+        background: #ffffff;
+
+        font-size: 10px;
+
+        -webkit-print-color-adjust: exact;
+
+        print-color-adjust: exact;
+
+    }
+
+    .main-header {
+
+        background: var(--primary) !important;
+
+        padding: 15px;
+
+        box-shadow: none;
+
+    }
+
+    .main-content {
+
+        padding: 0;
+
+        max-width: none;
+
+    }
+
+    .filters-section,
+    .account-filters,
+    .pagination,
+    .btn-primary,
+    .btn-secondary,
+    .btn-export,
+    .loading-container,
+    .methodology-panel {
+
+        display: none !important;
+
+    }
+
+    .kpi-grid {
+
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+
+        gap: 8px;
+
+    }
+
+    .kpi-card {
+
+        padding: 10px;
+
+        min-height: 110px;
+
+        box-shadow: none;
+
+        break-inside: avoid;
+
+    }
+
+    .kpi-card h3 {
+
+        font-size: 16px;
+
+    }
+
+    .kpi-header span {
+
+        font-size: 9px;
+
+    }
+
+    .kpi-card p {
+
+        font-size: 9px;
+
+    }
+
+    .panel {
+
+        box-shadow: none;
+
+        padding: 12px;
+
+        margin-bottom: 12px;
+
+    }
+
+    .charts-grid {
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        gap: 10px;
+
+    }
+
+    .chart-panel,
+    .ratio-card {
+
+        break-inside: avoid;
+
+        box-shadow: none;
+
+    }
+
+    .chart-container {
+
+        height: 240px;
+
+    }
+
+    .table-responsive {
+
+        overflow: visible;
+
+    }
+
+    .financial-table,
+    #tablaComparativoEmpresas,
+    #tablaComparativoEF,
+    #tablaMensualRenta,
+    #tablaMensualEF,
+    #tablaDetalleCuentas,
+    .monthly-table {
+
+        min-width: 0;
+
+        width: 100%;
+
+        font-size: 8px;
+
+    }
+
+    .financial-table th,
+    .financial-table td {
+
+        white-space: normal;
+
+        overflow-wrap: anywhere;
+
+        padding: 5px;
+
+    }
+
+    .financial-table thead {
+
+        display: table-header-group;
+
+    }
+
+    .financial-table tr {
+
+        break-inside: avoid;
+
+    }
+
+    .monthly-table thead th:first-child,
+    .monthly-table tbody td:first-child {
+
+        position: static;
+
+        min-width: 0;
+
+    }
+
+    .main-footer {
+
+        margin-top: 15px;
+
+        padding: 12px;
+
+    }
+
+}
+
+
+/* =========================================================
+   FIN DEL ARCHIVO STYLES.CSS
+   BP GRUPO RYS
+   ========================================================= */

@@ -1,0 +1,4845 @@
+
+/* =========================================================
+   BP GRUPO RYS
+   DASHBOARD FINANCIERO GERENCIAL
+   ARCHIVO: app.js
+   ========================================================= */
+
+"use strict";
+
+
+/* =========================================================
+   01. CONFIGURACIÓN GENERAL
+   ========================================================= */
+
+const CONFIG = {
+
+    archivoExcel: "./data/BALANCE DE PRUEBA EMPRESAS GRUPO RYS.xlsx",
+
+    tarifaRenta: 0.35,
+
+    registrosPorPagina: 25,
+
+    moneda: "COP",
+
+    idioma: "es-CO",
+
+    incluirCostosProduccion: true,
+
+    // Evita descontar dos veces el impuesto contabilizado.
+    cuentasExcluirGastos: ["54"],
+
+    // Cuenta considerada no deducible según la metodología.
+    cuentaNoDeducible: "53",
+
+    // AUTO: detecta la naturaleza predominante de cada clase.
+    // 1: conserva el signo original.
+    // -1: invierte el signo original.
+
+    signos: {
+        "1": "AUTO",
+        "2": "AUTO",
+        "3": "AUTO",
+        "4": "AUTO",
+        "5": "AUTO",
+        "6": "AUTO",
+        "7": "AUTO"
+    },
+
+    // Si la base gravable es negativa, el impuesto será cero.
+    impuestoMinimoCero: true
+
+};
+
+
+const MESES = [
+
+    "Enero",
+    "Febrero",
+    "Marzo",
+    "Abril",
+    "Mayo",
+    "Junio",
+    "Julio",
+    "Agosto",
+    "Septiembre",
+    "Octubre",
+    "Noviembre",
+    "Diciembre"
+
+];
+
+
+const MESES_CORTOS = [
+
+    "Ene", "Feb", "Mar", "Abr",
+    "May", "Jun", "Jul", "Ago",
+    "Sep", "Oct", "Nov", "Dic"
+
+];
+
+
+const COLORES = {
+
+    ingresos: "#059669",
+    costos: "#2563eb",
+    gastos: "#ea580c",
+    utilidad: "#047857",
+    noDeducible: "#d97706",
+    baseGravable: "#7c3aed",
+    impuesto: "#dc2626",
+    utilidadNeta: "#0d9488",
+    activos: "#2563eb",
+    pasivos: "#dc2626",
+    patrimonio: "#059669"
+
+};
+
+
+/* =========================================================
+   02. VARIABLES GLOBALES
+   ========================================================= */
+
+let datosOriginales = [];
+
+let datosContables = [];
+
+let registrosDetalle = [];
+
+let empresasDisponibles = [];
+
+let aniosDisponibles = [];
+
+let paginaActual = 1;
+
+let graficos = {};
+
+let signosDetectados = {};
+
+let advertencias = [];
+
+let filtrosActuales = {
+
+    empresa: "TODAS",
+
+    informe: "ER",
+
+    anio: null,
+
+    mes: null,
+
+    periodo: "ACUMULADO"
+
+};
+
+
+/* =========================================================
+   03. FUNCIONES AUXILIARES
+   ========================================================= */
+
+function elemento(id) {
+
+    return document.getElementById(id);
+
+}
+
+
+function escribir(id, valor) {
+
+    const el = elemento(id);
+
+    if (el) {
+
+        el.textContent = valor;
+
+    }
+
+}
+
+
+function mostrar(id, visible = true) {
+
+    const el = elemento(id);
+
+    if (el) {
+
+        el.hidden = !visible;
+
+    }
+
+}
+
+
+function normalizarTexto(valor) {
+
+    return String(valor ?? "")
+
+        .normalize("NFD")
+
+        .replace(/[\u0300-\u036f]/g, "")
+
+        .replace(/\u00A0/g, " ")
+
+        .replace(/[^a-zA-Z0-9\s]/g, " ")
+
+        .replace(/\s+/g, " ")
+
+        .trim()
+
+        .toUpperCase();
+
+}
+
+
+function textoLimpio(valor) {
+
+    return String(valor ?? "")
+
+        .replace(/\u00A0/g, " ")
+
+        .replace(/\s+/g, " ")
+
+        .trim();
+
+}
+
+
+function normalizarCuenta(valor) {
+
+    return String(valor ?? "")
+
+        .trim()
+
+        .replace(/\.0+$/, "")
+
+        .replace(/\D/g, "");
+
+}
+
+
+function escaparHTML(valor) {
+
+    return String(valor ?? "")
+
+        .replace(/&/g, "&amp;")
+
+        .replace(/</g, "&lt;")
+
+        .replace(/>/g, "&gt;")
+
+        .replace(/"/g, "&quot;")
+
+        .replace(/'/g, "&#039;");
+
+}
+
+
+function convertirNumero(valor) {
+
+    if (typeof valor === "number") {
+
+        return Number.isFinite(valor) ? valor : 0;
+
+    }
+
+    if (valor === null || valor === undefined || valor === "") {
+
+        return 0;
+
+    }
+
+    let texto = String(valor)
+
+        .trim()
+
+        .replace(/COP/gi, "")
+
+        .replace(/\$/g, "")
+
+        .replace(/\s/g, "");
+
+    if (/^\(.*\)$/.test(texto)) {
+
+        texto = "-" + texto.slice(1, -1);
+
+    }
+
+    if (texto.includes(",") && texto.includes(".")) {
+
+        if (texto.lastIndexOf(",") > texto.lastIndexOf(".")) {
+
+            texto = texto.replace(/\./g, "").replace(",", ".");
+
+        } else {
+
+            texto = texto.replace(/,/g, "");
+
+        }
+
+    } else if (texto.includes(",")) {
+
+        if (/^-?\d{1,3}(,\d{3})+$/.test(texto)) {
+
+            texto = texto.replace(/,/g, "");
+
+        } else {
+
+            texto = texto.replace(",", ".");
+
+        }
+
+    } else if (/^-?\d{1,3}(\.\d{3})+$/.test(texto)) {
+
+        texto = texto.replace(/\./g, "");
+
+    }
+
+    const numero = Number(texto);
+
+    if (!Number.isFinite(numero)) {
+
+        throw new Error("Valor financiero no válido: " + valor);
+
+    }
+
+    return numero;
+
+}
+
+
+function formatoMoneda(valor) {
+
+    if (valor === null || valor === undefined) {
+
+        return "—";
+
+    }
+
+    return new Intl.NumberFormat(CONFIG.idioma, {
+
+        style: "currency",
+
+        currency: CONFIG.moneda,
+
+        maximumFractionDigits: 0,
+
+        minimumFractionDigits: 0
+
+    }).format(valor);
+
+}
+
+
+function formatoPorcentaje(valor) {
+
+    if (valor === null || !Number.isFinite(valor)) {
+
+        return "—";
+
+    }
+
+    return new Intl.NumberFormat(CONFIG.idioma, {
+
+        minimumFractionDigits: 2,
+
+        maximumFractionDigits: 2
+
+    }).format(valor) + "%";
+
+}
+
+
+function dividirSeguro(numerador, denominador) {
+
+    if (denominador === 0) {
+
+        return null;
+
+    }
+
+    return (numerador / denominador) * 100;
+
+}
+
+
+function sumar(registros, campo) {
+
+    return registros.reduce(
+
+        (total, registro) => total + (registro[campo] || 0),
+
+        0
+
+    );
+
+}
+
+
+function claseValor(valor) {
+
+    if (valor === null || valor === undefined) {
+
+        return "";
+
+    }
+
+    if (valor < 0) return "valor-negativo";
+
+    if (valor > 0) return "valor-positivo";
+
+    return "valor-cero";
+
+}
+
+
+function actualizarIndicador(id, valor, colorear = false) {
+
+    const el = elemento(id);
+
+    if (!el) return;
+
+    el.textContent = formatoMoneda(valor);
+
+    el.classList.remove(
+
+        "valor-positivo",
+
+        "valor-negativo",
+
+        "valor-cero"
+
+    );
+
+    if (colorear && valor !== null) {
+
+        el.classList.add(claseValor(valor));
+
+    }
+
+}
+
+
+function valorDisponible(valor) {
+
+    return valor !== null &&
+
+        valor !== undefined &&
+
+        textoLimpio(valor) !== "";
+
+}
+
+
+/* =========================================================
+   04. RECONOCIMIENTO DE COLUMNAS DEL EXCEL
+   ========================================================= */
+
+const COLUMNAS = {
+
+    empresa: [
+
+        "EMPRESA",
+        "COMPANIA",
+        "NOMBRE EMPRESA",
+        "RAZON SOCIAL",
+        "SOCIEDAD",
+        "GRUPO EMPRESARIAL"
+
+    ],
+
+    informe: [
+
+        "TIPO DE INFORME",
+        "TIPO INFORME",
+        "INFORME",
+        "TIPO FINANCIERO",
+        "ESTADO FINANCIERO",
+        "TIPO DE FINANCIERO",
+        "TIPO"
+
+    ],
+
+    cuenta: [
+
+        "CUENTA",
+        "CODIGO",
+        "CODIGO CUENTA",
+        "CODIGO CONTABLE",
+        "CUENTA CONTABLE",
+        "COD CUENTA",
+        "CODIGO DE CUENTA"
+
+    ],
+
+    nombreCuenta: [
+
+        "NOMBRE CUENTA",
+        "NOMBRE DE LA CUENTA",
+        "DESCRIPCION CUENTA",
+        "DESCRIPCION",
+        "DETALLE CUENTA",
+        "NOMBRE CONTABLE"
+
+    ],
+
+    nit: [
+
+        "NIT",
+        "NIT TERCERO",
+        "IDENTIFICACION",
+        "DOCUMENTO TERCERO",
+        "IDENTIFICACION TERCERO"
+
+    ],
+
+    tercero: [
+
+        "TERCERO",
+        "NOMBRE TERCERO",
+        "NOMBRE DEL TERCERO",
+        "RAZON SOCIAL TERCERO",
+        "BENEFICIARIO"
+
+    ],
+
+    anio: [
+
+        "ANO",
+        "ANIO",
+        "YEAR",
+        "VIGENCIA"
+
+    ],
+
+    mes: [
+
+        "MES",
+        "MONTH",
+        "MES CORTE",
+        "MES DE CORTE"
+
+    ],
+
+    periodo: [
+
+        "PERIODO",
+        "FECHA",
+        "FECHA CORTE",
+        "FECHA DE CORTE",
+        "CORTE"
+
+    ],
+
+    movimiento: [
+
+        "MOVIMIENTO MES A MES",
+        "MOVIMIENTOS MES A MES",
+        "MOVIMIENTO MENSUAL",
+        "MOVIMIENTO DEL MES",
+        "MOVIMIENTO MES",
+        "MOVIMIENTO"
+
+    ],
+
+    saldo: [
+
+        "NUEVO SALDO",
+        "SALDO FINAL",
+        "SALDO NUEVO",
+        "SALDO AL CORTE"
+
+    ]
+
+};
+
+
+function obtenerColumna(encabezados, alternativas) {
+
+    const normalizados = encabezados.map(normalizarTexto);
+
+    for (const alternativa of alternativas) {
+
+        const indice = normalizados.indexOf(
+
+            normalizarTexto(alternativa)
+
+        );
+
+        if (indice !== -1) {
+
+            return indice;
+
+        }
+
+    }
+
+    return -1;
+
+}
+
+
+function mapearColumnas(encabezados) {
+
+    const resultado = {};
+
+    Object.entries(COLUMNAS).forEach(([campo, alternativas]) => {
+
+        resultado[campo] = obtenerColumna(
+
+            encabezados,
+
+            alternativas
+
+        );
+
+    });
+
+    return resultado;
+
+}
+
+
+function buscarFilaEncabezados(filas) {
+
+    const limite = Math.min(filas.length, 30);
+
+    for (let i = 0; i < limite; i++) {
+
+        const mapa = mapearColumnas(filas[i] || []);
+
+        const tieneCuenta = mapa.cuenta >= 0;
+
+        const tieneValor =
+
+            mapa.movimiento >= 0 || mapa.saldo >= 0;
+
+        if (tieneCuenta && tieneValor) {
+
+            return {
+
+                indice: i,
+
+                mapa
+
+            };
+
+        }
+
+    }
+
+    return null;
+
+}
+
+
+function leerCelda(fila, indice) {
+
+    if (indice === -1 || indice === undefined) {
+
+        return "";
+
+    }
+
+    return fila[indice] ?? "";
+
+}
+
+
+/* =========================================================
+   05. RECONOCIMIENTO DE PERIODOS
+   ========================================================= */
+
+function interpretarMes(valor) {
+
+    if (!valorDisponible(valor)) return null;
+
+    if (typeof valor === "number") {
+
+        if (Number.isInteger(valor) && valor >= 1 && valor <= 12) {
+
+            return valor;
+
+        }
+
+    }
+
+    const texto = normalizarTexto(valor);
+
+    if (/^\d{1,2}$/.test(texto)) {
+
+        const numero = Number(texto);
+
+        return numero >= 1 && numero <= 12 ? numero : null;
+
+    }
+
+    const mesesAlternativos = {
+
+        ENE: 1,
+        ENERO: 1,
+        JAN: 1,
+
+        FEB: 2,
+        FEBRERO: 2,
+
+        MAR: 3,
+        MARZO: 3,
+
+        ABR: 4,
+        ABRIL: 4,
+        APR: 4,
+
+        MAY: 5,
+        MAYO: 5,
+
+        JUN: 6,
+        JUNIO: 6,
+
+        JUL: 7,
+        JULIO: 7,
+
+        AGO: 8,
+        AGOSTO: 8,
+        AUG: 8,
+
+        SEP: 9,
+        SEPT: 9,
+        SET: 9,
+        SEPTIEMBRE: 9,
+        SETIEMBRE: 9,
+
+        OCT: 10,
+        OCTUBRE: 10,
+
+        NOV: 11,
+        NOVIEMBRE: 11,
+
+        DIC: 12,
+        DICIEMBRE: 12,
+        DEC: 12
+
+    };
+
+    const palabras = texto.split(" ");
+
+    for (const palabra of palabras) {
+
+        if (mesesAlternativos[palabra]) {
+
+            return mesesAlternativos[palabra];
+
+        }
+
+    }
+
+    return null;
+
+}
+
+
+function interpretarAnio(valor) {
+
+    const texto = String(valor ?? "");
+
+    const coincidencia = texto.match(/\b(19\d{2}|20\d{2})\b/);
+
+    return coincidencia ? Number(coincidencia[0]) : null;
+
+}
+
+
+function interpretarFecha(valor) {
+
+    if (!valorDisponible(valor)) {
+
+        return {};
+
+    }
+
+    if (valor instanceof Date && !isNaN(valor.getTime())) {
+
+        return {
+
+            anio: valor.getFullYear(),
+
+            mes: valor.getMonth() + 1
+
+        };
+
+    }
+
+    if (
+
+        typeof valor === "number" &&
+
+        valor > 20000 &&
+
+        valor < 100000
+
+    ) {
+
+        const fecha = XLSX.SSF.parse_date_code(valor);
+
+        if (fecha) {
+
+            return {
+
+                anio: fecha.y,
+
+                mes: fecha.m
+
+            };
+
+        }
+
+    }
+
+    const texto = textoLimpio(valor);
+
+    // Formato YYYY-MM o YYYY-MM-DD.
+
+    let coincidencia = texto.match(
+
+        /^(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?$/
+
+    );
+
+    if (coincidencia) {
+
+        return {
+
+            anio: Number(coincidencia[1]),
+
+            mes: Number(coincidencia[2])
+
+        };
+
+    }
+
+    // Formato DD/MM/YYYY.
+
+    coincidencia = texto.match(
+
+        /^\d{1,2}[-/](\d{1,2})[-/](\d{4})$/
+
+    );
+
+    if (coincidencia) {
+
+        return {
+
+            anio: Number(coincidencia[2]),
+
+            mes: Number(coincidencia[1])
+
+        };
+
+    }
+
+    // Formato MM/YYYY.
+
+    coincidencia = texto.match(
+
+        /^(\d{1,2})[-/](\d{4})$/
+
+    );
+
+    if (coincidencia) {
+
+        return {
+
+            anio: Number(coincidencia[2]),
+
+            mes: Number(coincidencia[1])
+
+        };
+
+    }
+
+    // Formato YYYYMM.
+
+    coincidencia = texto.match(/^(\d{4})(\d{2})$/);
+
+    if (coincidencia) {
+
+        return {
+
+            anio: Number(coincidencia[1]),
+
+            mes: Number(coincidencia[2])
+
+        };
+
+    }
+
+    // Formato "Agosto 2026".
+
+    return {
+
+        anio: interpretarAnio(texto),
+
+        mes: interpretarMes(texto)
+
+    };
+
+}
+
+
+function identificarInforme(valor, cuenta) {
+
+    const texto = normalizarTexto(valor);
+
+    if (
+
+        texto === "ER" ||
+
+        texto.includes("ESTADO DE RESULTADOS") ||
+
+        texto.includes("ESTADO RESULTADOS") ||
+
+        texto.includes("PERDIDAS Y GANANCIAS") ||
+
+        texto.includes("RESULTADOS")
+
+    ) {
+
+        return "ER";
+
+    }
+
+    if (
+
+        texto === "EF" ||
+
+        texto.includes("ESTADO FINANCIERO") ||
+
+        texto.includes("ESTADO DE SITUACION FINANCIERA") ||
+
+        texto.includes("BALANCE GENERAL")
+
+    ) {
+
+        return "EF";
+
+    }
+
+    // Si no existe el informe, se clasifica por cuenta.
+
+    if (!texto) {
+
+        if (["1", "2", "3"].includes(cuenta.charAt(0))) {
+
+            return "EF";
+
+        }
+
+        if (["4", "5", "6", "7"].includes(cuenta.charAt(0))) {
+
+            return "ER";
+
+        }
+
+    }
+
+    return null;
+
+}
+
+
+/* =========================================================
+   06. CARGA DEL ARCHIVO EXCEL
+   ========================================================= */
+
+async function cargarExcel() {
+
+    mostrar("loadingContainer", true);
+
+    mostrar("errorContainer", false);
+
+    advertencias = [];
+
+    const boton = elemento("btnActualizar");
+
+    if (boton) boton.disabled = true;
+
+    try {
+
+        if (typeof XLSX === "undefined") {
+
+            throw new Error(
+
+                "No se pudo cargar la librería SheetJS."
+
+            );
+
+        }
+
+        if (typeof Chart === "undefined") {
+
+            throw new Error(
+
+                "No se pudo cargar la librería Chart.js."
+
+            );
+
+        }
+
+        const respuesta = await fetch(
+
+            CONFIG.archivoExcel,
+
+            {
+
+                cache: "no-store"
+
+            }
+
+        );
+
+        if (!respuesta.ok) {
+
+            throw new Error(
+
+                "No se encontró el archivo Excel: " +
+
+                CONFIG.archivoExcel +
+
+                ". Código HTTP: " + respuesta.status
+
+            );
+
+        }
+
+        const buffer = await respuesta.arrayBuffer();
+
+        const libro = XLSX.read(buffer, {
+
+            type: "array",
+
+            cellDates: true
+
+        });
+
+        datosOriginales = procesarLibro(libro);
+
+        if (datosOriginales.length === 0) {
+
+            throw new Error(
+
+                "No se encontraron registros financieros válidos. " +
+
+                "Verifica los encabezados, empresas, cuentas y periodos."
+
+            );
+
+        }
+
+        datosContables = eliminarDuplicidadJerarquica(
+
+            datosOriginales
+
+        );
+
+        detectarSignosContables();
+
+        prepararFiltros();
+
+        actualizarDashboard();
+
+        escribir(
+
+            "ultimaActualizacion",
+
+            new Date().toLocaleString("es-CO")
+
+        );
+
+        console.info(
+
+            "Registros originales:",
+
+            datosOriginales.length
+
+        );
+
+        console.info(
+
+            "Registros utilizados para indicadores:",
+
+            datosContables.length
+
+        );
+
+        console.info(
+
+            "Signos contables detectados:",
+
+            signosDetectados
+
+        );
+
+        if (advertencias.length) {
+
+            console.warn("Advertencias:", advertencias);
+
+            escribir(
+
+                "errorMessage",
+
+                advertencias.slice(0, 5).join(" | ") +
+
+                (advertencias.length > 5
+
+                    ? " | Consulta la consola para ver más detalles."
+
+                    : "")
+
+            );
+
+            mostrar("errorContainer", true);
+
+        }
+
+    } catch (error) {
+
+        console.error(error);
+
+        mostrar("errorContainer", true);
+
+        escribir("errorMessage", error.message);
+
+    } finally {
+
+        mostrar("loadingContainer", false);
+
+        if (boton) boton.disabled = false;
+
+    }
+
+}
+
+
+/* =========================================================
+   07. PROCESAMIENTO DE LAS HOJAS
+   ========================================================= */
+
+function procesarLibro(libro) {
+
+    const registros = [];
+
+    const nombresEmpresas = new Map();
+
+    let filasOmitidas = 0;
+
+    libro.SheetNames.forEach(nombreHoja => {
+
+        const hoja = libro.Sheets[nombreHoja];
+
+        const filas = XLSX.utils.sheet_to_json(hoja, {
+
+            header: 1,
+
+            defval: "",
+
+            raw: true,
+
+            blankrows: false
+
+        });
+
+        if (!filas.length) return;
+
+        const encabezado = buscarFilaEncabezados(filas);
+
+        if (!encabezado) {
+
+            console.warn(
+
+                "Hoja omitida por falta de encabezados:",
+
+                nombreHoja
+
+            );
+
+            return;
+
+        }
+
+        const mapa = encabezado.mapa;
+
+        console.info(
+
+            "Columnas detectadas en " + nombreHoja,
+
+            mapa
+
+        );
+
+        const periodoHoja = interpretarFecha(nombreHoja);
+
+        for (
+
+            let i = encabezado.indice + 1;
+
+            i < filas.length;
+
+            i++
+
+        ) {
+
+            const fila = filas[i];
+
+            const cuenta = normalizarCuenta(
+
+                leerCelda(fila, mapa.cuenta)
+
+            );
+
+            if (!cuenta) continue;
+
+            const clase = cuenta.charAt(0);
+
+            if (!["1", "2", "3", "4", "5", "6", "7"].includes(clase)) {
+
+                continue;
+
+            }
+
+            let empresa = textoLimpio(
+
+                leerCelda(fila, mapa.empresa)
+
+            );
+
+            // Si no existe columna empresa, usa el nombre
+            // de la hoja únicamente cuando no sea un periodo.
+
+            if (!empresa && mapa.empresa === -1) {
+
+                if (!periodoHoja.mes && !periodoHoja.anio) {
+
+                    empresa = nombreHoja;
+
+                }
+
+            }
+
+            if (!empresa) {
+
+                filasOmitidas++;
+
+                continue;
+
+            }
+
+            const claveEmpresa = normalizarTexto(empresa);
+
+            if (!nombresEmpresas.has(claveEmpresa)) {
+
+                nombresEmpresas.set(claveEmpresa, empresa);
+
+            }
+
+            empresa = nombresEmpresas.get(claveEmpresa);
+
+            const informe = identificarInforme(
+
+                leerCelda(fila, mapa.informe),
+
+                cuenta
+
+            );
+
+            if (!informe) {
+
+                filasOmitidas++;
+
+                continue;
+
+            }
+
+            const periodo = interpretarFecha(
+
+                leerCelda(fila, mapa.periodo)
+
+            );
+
+            const anio =
+
+                interpretarAnio(leerCelda(fila, mapa.anio)) ||
+
+                periodo.anio ||
+
+                interpretarAnio(leerCelda(fila, mapa.mes)) ||
+
+                periodoHoja.anio;
+
+            const mes =
+
+                interpretarMes(leerCelda(fila, mapa.mes)) ||
+
+                periodo.mes ||
+
+                periodoHoja.mes;
+
+            if (!anio || !mes || mes < 1 || mes > 12) {
+
+                filasOmitidas++;
+
+                continue;
+
+            }
+
+            const valorMovimiento = leerCelda(
+
+                fila,
+
+                mapa.movimiento
+
+            );
+
+            const valorSaldo = leerCelda(
+
+                fila,
+
+                mapa.saldo
+
+            );
+
+            // ER: exclusivamente movimiento mes a mes.
+            // EF: exclusivamente nuevo saldo.
+
+            const valorOrigen = informe === "ER"
+
+                ? valorMovimiento
+
+                : valorSaldo;
+
+            if (!valorDisponible(valorOrigen)) {
+
+                filasOmitidas++;
+
+                continue;
+
+            }
+
+            const valor = convertirNumero(valorOrigen);
+
+            registros.push({
+
+                empresa,
+
+                informe,
+
+                cuenta,
+
+                clase,
+
+                nombreCuenta: textoLimpio(
+
+                    leerCelda(fila, mapa.nombreCuenta)
+
+                ),
+
+                nit: textoLimpio(
+
+                    leerCelda(fila, mapa.nit)
+
+                ),
+
+                tercero: textoLimpio(
+
+                    leerCelda(fila, mapa.tercero)
+
+                ),
+
+                anio,
+
+                mes,
+
+                movimiento: informe === "ER" ? valor : null,
+
+                saldo: informe === "EF" ? valor : null,
+
+                valor,
+
+                hoja: nombreHoja
+
+            });
+
+        }
+
+    });
+
+    if (filasOmitidas > 0) {
+
+        advertencias.push(
+
+            filasOmitidas +
+
+            " filas omitidas por falta de empresa, periodo, informe o valor."
+
+        );
+
+    }
+
+    return registros;
+
+}
+
+
+/* =========================================================
+   08. PREVENCIÓN DE DUPLICIDAD CONTABLE
+   ========================================================= */
+
+function eliminarDuplicidadJerarquica(registros) {
+
+    const grupos = new Map();
+
+    registros.forEach(registro => {
+
+        const clave = JSON.stringify([
+
+            registro.empresa,
+
+            registro.informe,
+
+            registro.anio,
+
+            registro.mes
+
+        ]);
+
+        if (!grupos.has(clave)) {
+
+            grupos.set(clave, []);
+
+        }
+
+        grupos.get(clave).push(registro);
+
+    });
+
+    const resultado = [];
+
+    grupos.forEach(grupo => {
+
+        const porCuenta = new Map();
+
+        grupo.forEach(registro => {
+
+            if (!porCuenta.has(registro.cuenta)) {
+
+                porCuenta.set(registro.cuenta, []);
+
+            }
+
+            porCuenta.get(registro.cuenta).push(registro);
+
+        });
+
+        const cuentas = [...porCuenta.keys()].sort();
+
+        cuentas.forEach((cuenta, indice) => {
+
+            const siguiente = cuentas[indice + 1];
+
+            // Si existe una cuenta hija, no sumar su padre.
+
+            const tieneDescendientes = siguiente &&
+
+                siguiente.length > cuenta.length &&
+
+                siguiente.startsWith(cuenta);
+
+            if (tieneDescendientes) return;
+
+            const filasCuenta = porCuenta.get(cuenta);
+
+            const filasSinTercero = filasCuenta.filter(
+
+                fila => !fila.nit && !fila.tercero
+
+            );
+
+            const filasConTercero = filasCuenta.filter(
+
+                fila => fila.nit || fila.tercero
+
+            );
+
+            // Si existe resumen de cuenta y desglose por tercero,
+            // usa el desglose sin sumar nuevamente el resumen.
+
+            const filasValidas = filasConTercero.length
+
+                ? filasConTercero
+
+                : filasSinTercero;
+
+            resultado.push(...filasValidas);
+
+        });
+
+    });
+
+    return resultado;
+
+}
+
+
+/* =========================================================
+   09. NATURALEZA DE LOS SIGNOS CONTABLES
+   ========================================================= */
+
+function detectarSignosContables() {
+
+    signosDetectados = {};
+
+    const grupos = new Map();
+
+    datosContables.forEach(registro => {
+
+        const clave = JSON.stringify([
+
+            registro.empresa,
+
+            registro.clase
+
+        ]);
+
+        grupos.set(
+
+            clave,
+
+            (grupos.get(clave) || 0) + registro.valor
+
+        );
+
+    });
+
+    grupos.forEach((total, clave) => {
+
+        const [, clase] = JSON.parse(clave);
+
+        const configurado = CONFIG.signos[clase];
+
+        if (configurado === 1 || configurado === -1) {
+
+            signosDetectados[clave] = configurado;
+
+        } else {
+
+            signosDetectados[clave] = total < 0 ? -1 : 1;
+
+        }
+
+    });
+
+}
+
+
+function valorFinanciero(registro) {
+
+    const clave = JSON.stringify([
+
+        registro.empresa,
+
+        registro.clase
+
+    ]);
+
+    const signo = signosDetectados[clave] || 1;
+
+    return registro.valor * signo;
+
+}
+
+
+/* =========================================================
+   10. CONFIGURACIÓN DE FILTROS
+   ========================================================= */
+
+function llenarSelect(id, opciones, valorSeleccionado) {
+
+    const select = elemento(id);
+
+    if (!select) return;
+
+    select.replaceChildren();
+
+    opciones.forEach(opcion => {
+
+        const item = document.createElement("option");
+
+        item.value = opcion.valor;
+
+        item.textContent = opcion.texto;
+
+        select.appendChild(item);
+
+    });
+
+    if (
+
+        [...select.options].some(
+
+            opcion => opcion.value === String(valorSeleccionado)
+
+        )
+
+    ) {
+
+        select.value = String(valorSeleccionado);
+
+    }
+
+}
+
+
+function prepararFiltros() {
+
+    empresasDisponibles = [
+
+        ...new Set(datosOriginales.map(d => d.empresa))
+
+    ].sort((a, b) => a.localeCompare(b, "es"));
+
+    aniosDisponibles = [
+
+        ...new Set(datosOriginales.map(d => d.anio))
+
+    ].sort((a, b) => b - a);
+
+    const empresaAnterior = elemento("filtroEmpresa")?.value;
+
+    const anioAnterior = elemento("filtroAnio")?.value;
+
+    llenarSelect(
+
+        "filtroEmpresa",
+
+        [
+
+            {
+
+                valor: "TODAS",
+
+                texto: "Todas las empresas"
+
+            },
+
+            ...empresasDisponibles.map(empresa => ({
+
+                valor: empresa,
+
+                texto: empresa
+
+            }))
+
+        ],
+
+        empresaAnterior || "TODAS"
+
+    );
+
+    llenarSelect(
+
+        "filtroAnio",
+
+        aniosDisponibles.map(anio => ({
+
+            valor: anio,
+
+            texto: anio
+
+        })),
+
+        anioAnterior || aniosDisponibles[0]
+
+    );
+
+    actualizarFiltroMes();
+
+}
+
+
+function obtenerEmpresasSeleccionadas() {
+
+    const empresa = elemento("filtroEmpresa")?.value || "TODAS";
+
+    return empresa === "TODAS"
+
+        ? empresasDisponibles
+
+        : [empresa];
+
+}
+
+
+function obtenerUltimoMes(anio, informe, empresas) {
+
+    const meses = datosOriginales
+
+        .filter(d =>
+
+            d.anio === anio &&
+
+            d.informe === informe &&
+
+            empresas.includes(d.empresa)
+
+        )
+
+        .map(d => d.mes);
+
+    return meses.length ? Math.max(...meses) : null;
+
+}
+
+
+function actualizarFiltroMes() {
+
+    const anio = Number(elemento("filtroAnio")?.value);
+
+    const informe = elemento("filtroInforme")?.value || "ER";
+
+    const empresas = obtenerEmpresasSeleccionadas();
+
+    const mesAnterior = elemento("filtroMes")?.value;
+
+    const meses = [
+
+        ...new Set(
+
+            datosOriginales
+
+                .filter(d =>
+
+                    d.anio === anio &&
+
+                    d.informe === informe &&
+
+                    empresas.includes(d.empresa)
+
+                )
+
+                .map(d => d.mes)
+
+        )
+
+    ].sort((a, b) => a - b);
+
+    llenarSelect(
+
+        "filtroMes",
+
+        [
+
+            {
+
+                valor: "ULTIMO",
+
+                texto: "Último corte disponible"
+
+            },
+
+            ...meses.map(mes => ({
+
+                valor: mes,
+
+                texto: MESES[mes - 1]
+
+            }))
+
+        ],
+
+        mesAnterior || "ULTIMO"
+
+    );
+
+}
+
+
+function leerFiltros() {
+
+    const empresa = elemento("filtroEmpresa")?.value || "TODAS";
+
+    const informe = elemento("filtroInforme")?.value || "ER";
+
+    const anio = Number(elemento("filtroAnio")?.value);
+
+    const mesSeleccionado = elemento("filtroMes")?.value || "ULTIMO";
+
+    const periodo = elemento("filtroPeriodo")?.value || "ACUMULADO";
+
+    const empresas = obtenerEmpresasSeleccionadas();
+
+    const ultimoMes = obtenerUltimoMes(
+
+        anio,
+
+        informe,
+
+        empresas
+
+    );
+
+    const mes = mesSeleccionado === "ULTIMO"
+
+        ? ultimoMes
+
+        : Number(mesSeleccionado);
+
+    filtrosActuales = {
+
+        empresa,
+
+        informe,
+
+        anio,
+
+        mes,
+
+        periodo: informe === "EF" ? "MENSUAL" : periodo
+
+    };
+
+    return filtrosActuales;
+
+}
+
+
+/* =========================================================
+   11. FILTRADO DE INFORMACIÓN CONTABLE
+   ========================================================= */
+
+function filtrarRegistros({
+
+    empresa = "TODAS",
+
+    informe = "ER",
+
+    anio,
+
+    mes,
+
+    periodo = "ACUMULADO",
+
+    origen = datosContables
+
+}) {
+
+    if (!mes || !anio) return [];
+
+    return origen.filter(registro => {
+
+        if (registro.informe !== informe) return false;
+
+        if (registro.anio !== anio) return false;
+
+        if (
+
+            empresa !== "TODAS" &&
+
+            registro.empresa !== empresa
+
+        ) {
+
+            return false;
+
+        }
+
+        // EF nunca acumula saldos mensuales.
+
+        if (informe === "EF" || periodo === "MENSUAL") {
+
+            return registro.mes === mes;
+
+        }
+
+        return registro.mes <= mes;
+
+    });
+
+}
+
+
+/* =========================================================
+   12. CÁLCULO FINANCIERO DEL ESTADO DE RESULTADOS
+   ========================================================= */
+
+function calcularImpuestoRenta(baseGravable) {
+
+    const impuesto = baseGravable * CONFIG.tarifaRenta;
+
+    return CONFIG.impuestoMinimoCero
+
+        ? Math.max(0, impuesto)
+
+        : impuesto;
+
+}
+
+
+function calcularER(registros) {
+
+    let ingresos = 0;
+
+    let costos = 0;
+
+    let gastos = 0;
+
+    let gastoNoDeducible = 0;
+
+    let impuestoContabilizado = 0;
+
+    registros.forEach(registro => {
+
+        const cuenta = registro.cuenta;
+
+        const valor = valorFinanciero(registro);
+
+        if (cuenta.startsWith("4")) {
+
+            ingresos += valor;
+
+        }
+
+        if (
+
+            cuenta.startsWith("6") ||
+
+            (
+
+                CONFIG.incluirCostosProduccion &&
+
+                cuenta.startsWith("7")
+
+            )
+
+        ) {
+
+            costos += valor;
+
+        }
+
+        if (cuenta.startsWith("5")) {
+
+            const excluir = CONFIG.cuentasExcluirGastos.some(
+
+                prefijo => cuenta.startsWith(prefijo)
+
+            );
+
+            if (excluir) {
+
+                impuestoContabilizado += valor;
+
+            } else {
+
+                gastos += valor;
+
+            }
+
+        }
+
+        if (cuenta.startsWith(CONFIG.cuentaNoDeducible)) {
+
+            gastoNoDeducible += valor;
+
+        }
+
+    });
+
+    const utilidadBruta = ingresos - costos;
+
+    const utilidadAntesImpuestos = ingresos - costos - gastos;
+
+    const baseGravable =
+
+        utilidadAntesImpuestos + gastoNoDeducible;
+
+    const impuestoRenta = calcularImpuestoRenta(baseGravable);
+
+    const utilidadNeta =
+
+        utilidadAntesImpuestos - impuestoRenta;
+
+    return {
+
+        ingresos,
+
+        costos,
+
+        gastos,
+
+        utilidadBruta,
+
+        utilidadAntesImpuestos,
+
+        gastoNoDeducible,
+
+        baseGravable,
+
+        impuestoRenta,
+
+        impuestoContabilizado,
+
+        utilidadNeta,
+
+        margenBruto: dividirSeguro(utilidadBruta, ingresos),
+
+        margenAntesImpuestos: dividirSeguro(
+
+            utilidadAntesImpuestos,
+
+            ingresos
+
+        ),
+
+        margenNeto: dividirSeguro(utilidadNeta, ingresos),
+
+        tasaEfectivaRenta: utilidadAntesImpuestos > 0
+
+            ? dividirSeguro(impuestoRenta, utilidadAntesImpuestos)
+
+            : null
+
+    };
+
+}
+
+
+/* =========================================================
+   13. RESUMEN ER POR EMPRESA
+   ========================================================= */
+
+function calcularERPorEmpresa(filtros) {
+
+    const empresas = filtros.empresa === "TODAS"
+
+        ? empresasDisponibles
+
+        : [filtros.empresa];
+
+    return empresas.map(empresa => {
+
+        const registros = filtrarRegistros({
+
+            ...filtros,
+
+            empresa,
+
+            informe: "ER"
+
+        });
+
+        return {
+
+            empresa,
+
+            tieneDatos: registros.length > 0,
+
+            ...calcularER(registros)
+
+        };
+
+    }).filter(empresa => empresa.tieneDatos);
+
+}
+
+
+function consolidarER(resultados) {
+
+    const ingresos = sumar(resultados, "ingresos");
+
+    const costos = sumar(resultados, "costos");
+
+    const gastos = sumar(resultados, "gastos");
+
+    const utilidadBruta = sumar(resultados, "utilidadBruta");
+
+    const utilidadAntesImpuestos = sumar(
+
+        resultados,
+
+        "utilidadAntesImpuestos"
+
+    );
+
+    const gastoNoDeducible = sumar(
+
+        resultados,
+
+        "gastoNoDeducible"
+
+    );
+
+    const baseGravable = sumar(resultados, "baseGravable");
+
+    // Se calcula el impuesto individualmente por empresa,
+    // evitando compensar las pérdidas de distintas sociedades.
+
+    const impuestoRenta = sumar(resultados, "impuestoRenta");
+
+    const utilidadNeta = sumar(resultados, "utilidadNeta");
+
+    return {
+
+        ingresos,
+
+        costos,
+
+        gastos,
+
+        utilidadBruta,
+
+        utilidadAntesImpuestos,
+
+        gastoNoDeducible,
+
+        baseGravable,
+
+        impuestoRenta,
+
+        utilidadNeta,
+
+        margenBruto: dividirSeguro(utilidadBruta, ingresos),
+
+        margenAntesImpuestos: dividirSeguro(
+
+            utilidadAntesImpuestos,
+
+            ingresos
+
+        ),
+
+        margenNeto: dividirSeguro(utilidadNeta, ingresos),
+
+        tasaEfectivaRenta: utilidadAntesImpuestos > 0
+
+            ? dividirSeguro(impuestoRenta, utilidadAntesImpuestos)
+
+            : null
+
+    };
+
+}
+
+
+/* =========================================================
+   14. ESTADO DE RESULTADOS MES A MES
+   ========================================================= */
+
+function calcularMensualER(filtros) {
+
+    const resultados = [];
+
+    let impuestoAnterior = 0;
+
+    for (let mes = 1; mes <= (filtros.mes || 0); mes++) {
+
+        const mensual = calcularERPorEmpresa({
+
+            ...filtros,
+
+            mes,
+
+            periodo: "MENSUAL"
+
+        });
+
+        const acumulado = calcularERPorEmpresa({
+
+            ...filtros,
+
+            mes,
+
+            periodo: "ACUMULADO"
+
+        });
+
+        const totalMensual = consolidarER(mensual);
+
+        const totalAcumulado = consolidarER(acumulado);
+
+        const variacionImpuesto =
+
+            totalAcumulado.impuestoRenta - impuestoAnterior;
+
+        resultados.push({
+
+            mes,
+
+            nombreMes: MESES[mes - 1],
+
+            tieneDatos: mensual.length > 0,
+
+            ...totalMensual,
+
+            impuestoRentaAcumulado:
+
+                totalAcumulado.impuestoRenta,
+
+            ajusteProvisionMensual:
+
+                variacionImpuesto
+
+        });
+
+        impuestoAnterior = totalAcumulado.impuestoRenta;
+
+    }
+
+    return resultados;
+
+}
+
+
+/* =========================================================
+   15. ACTUALIZAR INDICADORES ER
+   ========================================================= */
+
+function renderizarIndicadoresER(total) {
+
+    actualizarIndicador("totalIngresos", total.ingresos);
+
+    actualizarIndicador("totalCostos", total.costos);
+
+    actualizarIndicador("totalGastos", total.gastos);
+
+    actualizarIndicador(
+
+        "utilidadAntesImpuestos",
+
+        total.utilidadAntesImpuestos,
+
+        true
+
+    );
+
+    actualizarIndicador(
+
+        "gastoNoDeducible",
+
+        total.gastoNoDeducible
+
+    );
+
+    actualizarIndicador("baseGravable", total.baseGravable);
+
+    actualizarIndicador("impuestoRenta", total.impuestoRenta);
+
+    actualizarIndicador("utilidadNeta", total.utilidadNeta, true);
+
+    escribir("margenBruto", formatoPorcentaje(total.margenBruto));
+
+    escribir(
+
+        "margenAntesImpuestos",
+
+        formatoPorcentaje(total.margenAntesImpuestos)
+
+    );
+
+    escribir("margenNeto", formatoPorcentaje(total.margenNeto));
+
+    escribir(
+
+        "tasaEfectivaRenta",
+
+        formatoPorcentaje(total.tasaEfectivaRenta)
+
+    );
+
+}
+
+
+function renderizarCalculoRenta(total) {
+
+    actualizarIndicador("rentaIngresos", total.ingresos);
+
+    actualizarIndicador("rentaCostos", total.costos);
+
+    actualizarIndicador("rentaGastos", total.gastos);
+
+    actualizarIndicador(
+
+        "rentaUtilidadAntes",
+
+        total.utilidadAntesImpuestos
+
+    );
+
+    actualizarIndicador(
+
+        "rentaNoDeducible",
+
+        total.gastoNoDeducible
+
+    );
+
+    actualizarIndicador(
+
+        "rentaBaseGravable",
+
+        total.baseGravable
+
+    );
+
+    actualizarIndicador("rentaImpuesto", total.impuestoRenta);
+
+    actualizarIndicador(
+
+        "rentaUtilidadNeta",
+
+        total.utilidadNeta,
+
+        true
+
+    );
+
+}
+
+
+/* =========================================================
+   16. TABLA COMPARATIVA ENTRE EMPRESAS
+   ========================================================= */
+
+function filaComparativoER(resultado, total = false) {
+
+    return `
+
+        <tr class="${total ? "total-row" : ""}">
+
+            <td>${escaparHTML(resultado.empresa)}</td>
+
+            <td>${formatoMoneda(resultado.ingresos)}</td>
+
+            <td>${formatoMoneda(resultado.costos)}</td>
+
+            <td>${formatoMoneda(resultado.gastos)}</td>
+
+            <td class="${claseValor(resultado.utilidadAntesImpuestos)}">
+
+                ${formatoMoneda(resultado.utilidadAntesImpuestos)}
+
+            </td>
+
+            <td>${formatoMoneda(resultado.gastoNoDeducible)}</td>
+
+            <td>${formatoMoneda(resultado.baseGravable)}</td>
+
+            <td>${formatoMoneda(resultado.impuestoRenta)}</td>
+
+            <td class="${claseValor(resultado.utilidadNeta)}">
+
+                ${formatoMoneda(resultado.utilidadNeta)}
+
+            </td>
+
+            <td>${formatoPorcentaje(resultado.margenNeto)}</td>
+
+        </tr>
+
+    `;
+
+}
+
+
+function renderizarComparativoER(resultados) {
+
+    const cuerpo = elemento("cuerpoComparativoEmpresas");
+
+    const pie = elemento("totalComparativoEmpresas");
+
+    if (!cuerpo || !pie) return;
+
+    cuerpo.innerHTML = resultados.length
+
+        ? resultados.map(r => filaComparativoER(r)).join("")
+
+        : `<tr><td colspan="10" class="no-data">
+
+            Sin información para el periodo.
+
+           </td></tr>`;
+
+    const total = consolidarER(resultados);
+
+    pie.innerHTML = resultados.length
+
+        ? filaComparativoER({
+
+            empresa: "TOTAL GRUPO",
+
+            ...total
+
+        }, true)
+
+        : "";
+
+}
+
+
+/* =========================================================
+   17. TABLA ESTADO DE RESULTADOS MENSUAL
+   ========================================================= */
+
+function renderizarTablaMensualER(resultados, acumulado) {
+
+    const encabezado = elemento("encabezadoMensualER");
+
+    const cuerpo = elemento("cuerpoMensualER");
+
+    if (!encabezado || !cuerpo) return;
+
+    encabezado.innerHTML = `
+
+        <tr>
+
+            <th>Concepto</th>
+
+            ${resultados.map(r =>
+
+                `<th>${r.nombreMes}</th>`
+
+            ).join("")}
+
+            <th>Acumulado</th>
+
+        </tr>
+
+    `;
+
+    const conceptos = [
+
+        { nombre: "Ingresos totales", campo: "ingresos" },
+
+        { nombre: "Costos totales", campo: "costos" },
+
+        {
+
+            nombre: "Utilidad bruta",
+
+            campo: "utilidadBruta",
+
+            clase: "subtotal-row"
+
+        },
+
+        { nombre: "Gastos totales", campo: "gastos" },
+
+        {
+
+            nombre: "Utilidad antes de impuestos",
+
+            campo: "utilidadAntesImpuestos",
+
+            clase: "subtotal-row"
+
+        },
+
+        {
+
+            nombre: "Gasto no deducible de renta (53)",
+
+            campo: "gastoNoDeducible",
+
+            clase: "adjustment-row"
+
+        },
+
+        {
+
+            nombre: "Base gravable provisional",
+
+            campo: "baseGravable",
+
+            clase: "subtotal-row"
+
+        },
+
+        {
+
+            nombre: "Impuesto de renta (35%)",
+
+            campo: "impuestoRenta",
+
+            clase: "tax-row"
+
+        },
+
+        {
+
+            nombre: "Utilidad neta proyectada",
+
+            campo: "utilidadNeta",
+
+            clase: "total-row"
+
+        },
+
+        {
+
+            nombre: "Margen neto",
+
+            campo: "margenNeto",
+
+            porcentaje: true
+
+        }
+
+    ];
+
+    cuerpo.innerHTML = conceptos.map(concepto => {
+
+        const formatear = concepto.porcentaje
+
+            ? formatoPorcentaje
+
+            : formatoMoneda;
+
+        return `
+
+            <tr class="${concepto.clase || ""}">
+
+                <td>${concepto.nombre}</td>
+
+                ${resultados.map(resultado => `
+
+                    <td>
+
+                        ${resultado.tieneDatos
+
+                            ? formatear(resultado[concepto.campo])
+
+                            : "—"}
+
+                    </td>
+
+                `).join("")}
+
+                <td>
+
+                    ${formatear(acumulado[concepto.campo])}
+
+                </td>
+
+            </tr>
+
+        `;
+
+    }).join("");
+
+}
+
+
+/* =========================================================
+   18. TABLA DE IMPUESTO DE RENTA MENSUAL
+   ========================================================= */
+
+function renderizarTablaMensualRenta(resultados, acumulado) {
+
+    const cuerpo = elemento("cuerpoMensualRenta");
+
+    const pie = elemento("totalMensualRenta");
+
+    if (!cuerpo || !pie) return;
+
+    cuerpo.innerHTML = resultados.map(resultado => {
+
+        if (!resultado.tieneDatos) {
+
+            return `
+
+                <tr>
+
+                    <td>${resultado.nombreMes}</td>
+
+                    <td colspan="7" class="no-data">
+
+                        Sin información mensual
+
+                    </td>
+
+                </tr>
+
+            `;
+
+        }
+
+        return `
+
+            <tr>
+
+                <td>${resultado.nombreMes}</td>
+
+                <td>
+
+                    ${formatoMoneda(resultado.utilidadAntesImpuestos)}
+
+                </td>
+
+                <td>
+
+                    ${formatoMoneda(resultado.gastoNoDeducible)}
+
+                </td>
+
+                <td>
+
+                    ${formatoMoneda(resultado.baseGravable)}
+
+                </td>
+
+                <td>35%</td>
+
+                <td>
+
+                    ${formatoMoneda(resultado.impuestoRenta)}
+
+                </td>
+
+                <td>
+
+                    ${formatoMoneda(resultado.impuestoRentaAcumulado)}
+
+                </td>
+
+                <td class="${claseValor(resultado.utilidadNeta)}">
+
+                    ${formatoMoneda(resultado.utilidadNeta)}
+
+                </td>
+
+            </tr>
+
+        `;
+
+    }).join("");
+
+    pie.innerHTML = `
+
+        <tr class="total-row">
+
+            <td>ACUMULADO AL CORTE</td>
+
+            <td>
+
+                ${formatoMoneda(acumulado.utilidadAntesImpuestos)}
+
+            </td>
+
+            <td>
+
+                ${formatoMoneda(acumulado.gastoNoDeducible)}
+
+            </td>
+
+            <td>
+
+                ${formatoMoneda(acumulado.baseGravable)}
+
+            </td>
+
+            <td>35%</td>
+
+            <td>—</td>
+
+            <td>
+
+                ${formatoMoneda(acumulado.impuestoRenta)}
+
+            </td>
+
+            <td>
+
+                ${formatoMoneda(acumulado.utilidadNeta)}
+
+            </td>
+
+        </tr>
+
+    `;
+
+}
+
+
+/* =========================================================
+   19. CÁLCULOS DEL ESTADO FINANCIERO EF
+   ========================================================= */
+
+function calcularEF(registros) {
+
+    let activos = 0;
+
+    let pasivos = 0;
+
+    let patrimonio = 0;
+
+    registros.forEach(registro => {
+
+        const valor = valorFinanciero(registro);
+
+        switch (registro.clase) {
+
+            case "1":
+
+                activos += valor;
+
+                break;
+
+            case "2":
+
+                pasivos += valor;
+
+                break;
+
+            case "3":
+
+                patrimonio += valor;
+
+                break;
+
+        }
+
+    });
+
+    return {
+
+        activos,
+
+        pasivos,
+
+        patrimonio,
+
+        diferencia: activos - pasivos - patrimonio,
+
+        endeudamiento: dividirSeguro(pasivos, activos),
+
+        participacionPatrimonio: dividirSeguro(
+
+            patrimonio,
+
+            activos
+
+        ),
+
+        apalancamiento: patrimonio !== 0
+
+            ? pasivos / patrimonio
+
+            : null
+
+    };
+
+}
+
+
+function calcularEFPorEmpresa(filtros) {
+
+    const empresas = filtros.empresa === "TODAS"
+
+        ? empresasDisponibles
+
+        : [filtros.empresa];
+
+    return empresas.map(empresa => {
+
+        const registros = filtrarRegistros({
+
+            ...filtros,
+
+            empresa,
+
+            informe: "EF",
+
+            periodo: "MENSUAL"
+
+        });
+
+        return {
+
+            empresa,
+
+            tieneDatos: registros.length > 0,
+
+            ...calcularEF(registros)
+
+        };
+
+    }).filter(empresa => empresa.tieneDatos);
+
+}
+
+
+function consolidarEF(resultados) {
+
+    const activos = sumar(resultados, "activos");
+
+    const pasivos = sumar(resultados, "pasivos");
+
+    const patrimonio = sumar(resultados, "patrimonio");
+
+    return {
+
+        activos,
+
+        pasivos,
+
+        patrimonio,
+
+        diferencia: activos - pasivos - patrimonio,
+
+        endeudamiento: dividirSeguro(pasivos, activos),
+
+        participacionPatrimonio: dividirSeguro(
+
+            patrimonio,
+
+            activos
+
+        ),
+
+        apalancamiento: patrimonio !== 0
+
+            ? pasivos / patrimonio
+
+            : null
+
+    };
+
+}
+
+
+function calcularMensualEF(filtros) {
+
+    const resultados = [];
+
+    for (let mes = 1; mes <= (filtros.mes || 0); mes++) {
+
+        const empresas = calcularEFPorEmpresa({
+
+            ...filtros,
+
+            mes
+
+        });
+
+        resultados.push({
+
+            mes,
+
+            nombreMes: MESES[mes - 1],
+
+            tieneDatos: empresas.length > 0,
+
+            ...consolidarEF(empresas)
+
+        });
+
+    }
+
+    return resultados;
+
+}
+
+
+/* =========================================================
+   20. INDICADORES ESTADO FINANCIERO
+   ========================================================= */
+
+function renderizarIndicadoresEF(total) {
+
+    actualizarIndicador("totalActivos", total.activos);
+
+    actualizarIndicador("totalPasivos", total.pasivos);
+
+    actualizarIndicador("totalPatrimonio", total.patrimonio);
+
+    actualizarIndicador("diferenciaBalance", total.diferencia);
+
+    const balance = elemento("diferenciaBalance");
+
+    if (balance) {
+
+        balance.classList.remove(
+
+            "valor-negativo",
+
+            "valor-positivo",
+
+            "valor-cero"
+
+        );
+
+        balance.classList.add(
+
+            Math.abs(total.diferencia) < 1
+
+                ? "valor-positivo"
+
+                : "valor-negativo"
+
+        );
+
+    }
+
+    escribir(
+
+        "nivelEndeudamiento",
+
+        formatoPorcentaje(total.endeudamiento)
+
+    );
+
+    escribir(
+
+        "participacionPatrimonio",
+
+        formatoPorcentaje(total.participacionPatrimonio)
+
+    );
+
+    escribir(
+
+        "apalancamientoFinanciero",
+
+        total.apalancamiento !== null
+
+            ? total.apalancamiento.toFixed(2) + " veces"
+
+            : "—"
+
+    );
+
+}
+
+
+/* =========================================================
+   21. TABLAS DEL ESTADO FINANCIERO
+   ========================================================= */
+
+function filaComparativoEF(resultado, total = false) {
+
+    return `
+
+        <tr class="${total ? "total-row" : ""}">
+
+            <td>${escaparHTML(resultado.empresa)}</td>
+
+            <td>${formatoMoneda(resultado.activos)}</td>
+
+            <td>${formatoMoneda(resultado.pasivos)}</td>
+
+            <td>${formatoMoneda(resultado.patrimonio)}</td>
+
+            <td class="${
+
+                Math.abs(resultado.diferencia) < 1
+
+                    ? "valor-positivo"
+
+                    : "valor-negativo"
+
+            }">
+
+                ${formatoMoneda(resultado.diferencia)}
+
+            </td>
+
+            <td>${formatoPorcentaje(resultado.endeudamiento)}</td>
+
+        </tr>
+
+    `;
+
+}
+
+
+function renderizarComparativoEF(resultados) {
+
+    const cuerpo = elemento("cuerpoComparativoEF");
+
+    const pie = elemento("totalComparativoEF");
+
+    if (!cuerpo || !pie) return;
+
+    cuerpo.innerHTML = resultados.length
+
+        ? resultados.map(r => filaComparativoEF(r)).join("")
+
+        : `<tr><td colspan="6" class="no-data">
+
+            Sin información al corte seleccionado.
+
+           </td></tr>`;
+
+    pie.innerHTML = resultados.length
+
+        ? filaComparativoEF({
+
+            empresa: "TOTAL GRUPO",
+
+            ...consolidarEF(resultados)
+
+        }, true)
+
+        : "";
+
+}
+
+
+function renderizarTablaMensualEF(resultados) {
+
+    const encabezado = elemento("encabezadoMensualEF");
+
+    const cuerpo = elemento("cuerpoMensualEF");
+
+    if (!encabezado || !cuerpo) return;
+
+    encabezado.innerHTML = `
+
+        <tr>
+
+            <th>Concepto</th>
+
+            ${resultados.map(r =>
+
+                `<th>${r.nombreMes}</th>`
+
+            ).join("")}
+
+        </tr>
+
+    `;
+
+    const conceptos = [
+
+        { nombre: "Activos", campo: "activos" },
+
+        { nombre: "Pasivos", campo: "pasivos" },
+
+        { nombre: "Patrimonio", campo: "patrimonio" },
+
+        {
+
+            nombre: "Diferencia contable",
+
+            campo: "diferencia"
+
+        },
+
+        {
+
+            nombre: "Nivel de endeudamiento",
+
+            campo: "endeudamiento",
+
+            porcentaje: true
+
+        }
+
+    ];
+
+    cuerpo.innerHTML = conceptos.map(concepto => `
+
+        <tr>
+
+            <td>${concepto.nombre}</td>
+
+            ${resultados.map(resultado => `
+
+                <td>
+
+                    ${!resultado.tieneDatos
+
+                        ? "—"
+
+                        : concepto.porcentaje
+
+                            ? formatoPorcentaje(
+
+                                resultado[concepto.campo]
+
+                            )
+
+                            : formatoMoneda(
+
+                                resultado[concepto.campo]
+
+                            )}
+
+                </td>
+
+            `).join("")}
+
+        </tr>
+
+    `).join("");
+
+}
+
+
+/* =========================================================
+   22. CONFIGURACIÓN GENERAL DE GRÁFICOS
+   ========================================================= */
+
+function destruirGrafico(id) {
+
+    if (graficos[id]) {
+
+        graficos[id].destroy();
+
+        delete graficos[id];
+
+    }
+
+}
+
+
+function destruirTodosGraficos() {
+
+    Object.keys(graficos).forEach(destruirGrafico);
+
+}
+
+
+function formatoMillones(valor) {
+
+    return "$ " +
+
+        new Intl.NumberFormat("es-CO", {
+
+            maximumFractionDigits: 1
+
+        }).format(valor / 1000000) + " M";
+
+}
+
+
+function opcionesGrafico() {
+
+    return {
+
+        responsive: true,
+
+        maintainAspectRatio: false,
+
+        interaction: {
+
+            mode: "index",
+
+            intersect: false
+
+        },
+
+        plugins: {
+
+            legend: {
+
+                position: "bottom",
+
+                labels: {
+
+                    usePointStyle: true,
+
+                    padding: 18,
+
+                    font: {
+
+                        size: 11,
+
+                        family: "Inter"
+
+                    }
+
+                }
+
+            },
+
+            tooltip: {
+
+                callbacks: {
+
+                    label: contexto => {
+
+                        const nombre = contexto.dataset.label || "";
+
+                        const valor = contexto.parsed.y;
+
+                        return nombre + ": " + formatoMoneda(valor);
+
+                    }
+
+                }
+
+            }
+
+        },
+
+        scales: {
+
+            x: {
+
+                grid: {
+
+                    display: false
+
+                },
+
+                ticks: {
+
+                    font: {
+
+                        size: 11
+
+                    }
+
+                }
+
+            },
+
+            y: {
+
+                beginAtZero: true,
+
+                ticks: {
+
+                    callback: valor => formatoMillones(valor)
+
+                },
+
+                grid: {
+
+                    color: "#e2e8f0"
+
+                }
+
+            }
+
+        }
+
+    };
+
+}
+
+
+function crearGrafico(id, tipo, etiquetas, datasets, opciones = null) {
+
+    const canvas = elemento(id);
+
+    if (!canvas) return;
+
+    destruirGrafico(id);
+
+    graficos[id] = new Chart(canvas, {
+
+        type: tipo,
+
+        data: {
+
+            labels: etiquetas,
+
+            datasets
+
+        },
+
+        options: opciones || opcionesGrafico()
+
+    });
+
+}
+
+
+function crearDataset(nombre, datos, color, tipo = "bar") {
+
+    return {
+
+        label: nombre,
+
+        data: datos,
+
+        backgroundColor: tipo === "line"
+
+            ? color + "20"
+
+            : color,
+
+        borderColor: color,
+
+        borderWidth: tipo === "line" ? 2.5 : 0,
+
+        borderRadius: tipo === "bar" ? 5 : 0,
+
+        tension: 0.3,
+
+        pointRadius: tipo === "line" ? 4 : 0,
+
+        pointHoverRadius: 6,
+
+        spanGaps: false,
+
+        fill: false
+
+    };
+
+}
+
+
+function serieMensual(resultados, campo) {
+
+    return resultados.map(resultado =>
+
+        resultado.tieneDatos
+
+            ? resultado[campo]
+
+            : null
+
+    );
+
+}
+
+
+/* =========================================================
+   23. GRÁFICOS ESTADO DE RESULTADOS
+   ========================================================= */
+
+function renderizarGraficosER(mensual, comparativo, total) {
+
+    const etiquetas = mensual.map(
+
+        resultado => MESES_CORTOS[resultado.mes - 1]
+
+    );
+
+    // Gráfico de ingresos, costos y gastos.
+
+    crearGrafico(
+
+        "graficoMovimientos",
+
+        "bar",
+
+        etiquetas,
+
+        [
+
+            crearDataset(
+
+                "Ingresos",
+
+                serieMensual(mensual, "ingresos"),
+
+                COLORES.ingresos
+
+            ),
+
+            crearDataset(
+
+                "Costos",
+
+                serieMensual(mensual, "costos"),
+
+                COLORES.costos
+
+            ),
+
+            crearDataset(
+
+                "Gastos",
+
+                serieMensual(mensual, "gastos"),
+
+                COLORES.gastos
+
+            )
+
+        ]
+
+    );
+
+    // Gráfico de evolución de la utilidad.
+
+    crearGrafico(
+
+        "graficoUtilidad",
+
+        "line",
+
+        etiquetas,
+
+        [
+
+            crearDataset(
+
+                "Utilidad antes de impuestos",
+
+                serieMensual(mensual, "utilidadAntesImpuestos"),
+
+                COLORES.utilidad,
+
+                "line"
+
+            ),
+
+            crearDataset(
+
+                "Utilidad neta proyectada",
+
+                serieMensual(mensual, "utilidadNeta"),
+
+                COLORES.utilidadNeta,
+
+                "line"
+
+            )
+
+        ]
+
+    );
+
+    // Gráfico mensual de impuesto de renta.
+
+    crearGrafico(
+
+        "graficoRenta",
+
+        "line",
+
+        etiquetas,
+
+        [
+
+            crearDataset(
+
+                "Gasto no deducible (53)",
+
+                serieMensual(mensual, "gastoNoDeducible"),
+
+                COLORES.noDeducible,
+
+                "line"
+
+            ),
+
+            crearDataset(
+
+                "Base gravable",
+
+                serieMensual(mensual, "baseGravable"),
+
+                COLORES.baseGravable,
+
+                "line"
+
+            ),
+
+            crearDataset(
+
+                "Impuesto de renta",
+
+                serieMensual(mensual, "impuestoRenta"),
+
+                COLORES.impuesto,
+
+                "line"
+
+            )
+
+        ]
+
+    );
+
+    // Distribución de costos y gastos.
+    // Se utiliza un gráfico de barras porque pueden existir
+    // reversiones o valores negativos.
+
+    crearGrafico(
+
+        "graficoDistribucion",
+
+        "bar",
+
+        [
+
+            "Costos",
+
+            "Gastos deducibles según modelo",
+
+            "Gasto no deducible"
+
+        ],
+
+        [
+
+            {
+
+                label: "Composición de egresos",
+
+                data: [
+
+                    total.costos,
+
+                    total.gastos - total.gastoNoDeducible,
+
+                    total.gastoNoDeducible
+
+                ],
+
+                backgroundColor: [
+
+                    COLORES.costos,
+
+                    COLORES.gastos,
+
+                    COLORES.noDeducible
+
+                ],
+
+                borderRadius: 6
+
+            }
+
+        ]
+
+    );
+
+    const empresas = comparativo.map(r => r.empresa);
+
+    // Comparación financiera.
+
+    crearGrafico(
+
+        "graficoComparativoEmpresas",
+
+        "bar",
+
+        empresas,
+
+        [
+
+            crearDataset(
+
+                "Ingresos",
+
+                comparativo.map(r => r.ingresos),
+
+                COLORES.ingresos
+
+            ),
+
+            crearDataset(
+
+                "Costos",
+
+                comparativo.map(r => r.costos),
+
+                COLORES.costos
+
+            ),
+
+            crearDataset(
+
+                "Gastos",
+
+                comparativo.map(r => r.gastos),
+
+                COLORES.gastos
+
+            ),
+
+            crearDataset(
+
+                "Utilidad antes de impuestos",
+
+                comparativo.map(r => r.utilidadAntesImpuestos),
+
+                COLORES.utilidad
+
+            ),
+
+            crearDataset(
+
+                "Utilidad neta proyectada",
+
+                comparativo.map(r => r.utilidadNeta),
+
+                COLORES.utilidadNeta
+
+            )
+
+        ]
+
+    );
+
+    // Comparación tributaria.
+
+    crearGrafico(
+
+        "graficoComparativoRenta",
+
+        "bar",
+
+        empresas,
+
+        [
+
+            crearDataset(
+
+                "Gasto no deducible de renta",
+
+                comparativo.map(r => r.gastoNoDeducible),
+
+                COLORES.noDeducible
+
+            ),
+
+            crearDataset(
+
+                "Base gravable provisional",
+
+                comparativo.map(r => r.baseGravable),
+
+                COLORES.baseGravable
+
+            ),
+
+            crearDataset(
+
+                "Impuesto de renta",
+
+                comparativo.map(r => r.impuestoRenta),
+
+                COLORES.impuesto
+
+            )
+
+        ]
+
+    );
+
+}
+
+
+/* =========================================================
+   24. GRÁFICOS ESTADO FINANCIERO
+   ========================================================= */
+
+function renderizarGraficosEF(mensual, comparativo, total) {
+
+    crearGrafico(
+
+        "graficoBalance",
+
+        "bar",
+
+        ["Activos", "Pasivos", "Patrimonio"],
+
+        [
+
+            {
+
+                label: "Estado de situación financiera",
+
+                data: [
+
+                    total.activos,
+
+                    total.pasivos,
+
+                    total.patrimonio
+
+                ],
+
+                backgroundColor: [
+
+                    COLORES.activos,
+
+                    COLORES.pasivos,
+
+                    COLORES.patrimonio
+
+                ],
+
+                borderRadius: 6
+
+            }
+
+        ]
+
+    );
+
+    crearGrafico(
+
+        "graficoEvolucionEF",
+
+        "line",
+
+        mensual.map(r => MESES_CORTOS[r.mes - 1]),
+
+        [
+
+            crearDataset(
+
+                "Activos",
+
+                serieMensual(mensual, "activos"),
+
+                COLORES.activos,
+
+                "line"
+
+            ),
+
+            crearDataset(
+
+                "Pasivos",
+
+                serieMensual(mensual, "pasivos"),
+
+                COLORES.pasivos,
+
+                "line"
+
+            ),
+
+            crearDataset(
+
+                "Patrimonio",
+
+                serieMensual(mensual, "patrimonio"),
+
+                COLORES.patrimonio,
+
+                "line"
+
+            )
+
+        ]
+
+    );
+
+    crearGrafico(
+
+        "graficoComparativoEF",
+
+        "bar",
+
+        comparativo.map(r => r.empresa),
+
+        [
+
+            crearDataset(
+
+                "Activos",
+
+                comparativo.map(r => r.activos),
+
+                COLORES.activos
+
+            ),
+
+            crearDataset(
+
+                "Pasivos",
+
+                comparativo.map(r => r.pasivos),
+
+                COLORES.pasivos
+
+            ),
+
+            crearDataset(
+
+                "Patrimonio",
+
+                comparativo.map(r => r.patrimonio),
+
+                COLORES.patrimonio
+
+            )
+
+        ]
+
+    );
+
+}
+
+
+/* =========================================================
+   25. FILTROS DE CUENTAS CONTABLES
+   ========================================================= */
+
+function actualizarOpcionesClaseCuenta(informe) {
+
+    const select = elemento("filtroClaseCuenta");
+
+    if (!select) return;
+
+    const anterior = select.value;
+
+    const opcionesER = [
+
+        { valor: "TODAS", texto: "Todas las cuentas ER" },
+
+        { valor: "4", texto: "4 - Ingresos" },
+
+        { valor: "5", texto: "5 - Gastos" },
+
+        { valor: "6", texto: "6 - Costos de ventas" },
+
+        { valor: "7", texto: "7 - Costos de producción" },
+
+        { valor: "53", texto: "53 - Gasto no deducible de renta" }
+
+    ];
+
+    const opcionesEF = [
+
+        { valor: "TODAS", texto: "Todas las cuentas EF" },
+
+        { valor: "1", texto: "1 - Activos" },
+
+        { valor: "2", texto: "2 - Pasivos" },
+
+        { valor: "3", texto: "3 - Patrimonio" }
+
+    ];
+
+    llenarSelect(
+
+        "filtroClaseCuenta",
+
+        informe === "ER" ? opcionesER : opcionesEF,
+
+        anterior || "TODAS"
+
+    );
+
+}
+
+
+/* =========================================================
+   26. DETALLE CONTABLE Y TERCEROS
+   ========================================================= */
+
+function actualizarDetalleCuentas() {
+
+    const clase = elemento("filtroClaseCuenta")?.value || "TODAS";
+
+    const nivel = elemento("nivelCuenta")?.value || "TODOS";
+
+    const busquedaCuenta = normalizarTexto(
+
+        elemento("buscadorCuenta")?.value
+
+    );
+
+    const busquedaTercero = normalizarTexto(
+
+        elemento("buscadorTercero")?.value
+
+    );
+
+    let registros = filtrarRegistros({
+
+        ...filtrosActuales,
+
+        origen: datosOriginales
+
+    });
+
+    registros = registros.filter(registro => {
+
+        if (
+
+            clase !== "TODAS" &&
+
+            !registro.cuenta.startsWith(clase)
+
+        ) {
+
+            return false;
+
+        }
+
+        if (nivel !== "TODOS") {
+
+            if (nivel === "AUXILIAR") {
+
+                if (registro.cuenta.length <= 6) return false;
+
+            } else {
+
+                if (registro.cuenta.length !== Number(nivel)) {
+
+                    return false;
+
+                }
+
+            }
+
+        }
+
+        if (busquedaCuenta) {
+
+            const texto = normalizarTexto(
+
+                registro.cuenta + " " + registro.nombreCuenta
+
+            );
+
+            if (!texto.includes(busquedaCuenta)) return false;
+
+        }
+
+        if (busquedaTercero) {
+
+            const texto = normalizarTexto(
+
+                registro.nit + " " + registro.tercero
+
+            );
+
+            if (!texto.includes(busquedaTercero)) return false;
+
+        }
+
+        return true;
+
+    });
+
+    registrosDetalle = registros.sort((a, b) => {
+
+        return a.empresa.localeCompare(b.empresa) ||
+
+            a.cuenta.localeCompare(b.cuenta) ||
+
+            a.mes - b.mes;
+
+    });
+
+    paginaActual = 1;
+
+    renderizarDetalleCuentas();
+
+}
+
+
+function renderizarDetalleCuentas() {
+
+    const cuerpo = elemento("cuerpoDetalleCuentas");
+
+    if (!cuerpo) return;
+
+    const totalRegistros = registrosDetalle.length;
+
+    const totalPaginas = Math.max(
+
+        1,
+
+        Math.ceil(totalRegistros / CONFIG.registrosPorPagina)
+
+    );
+
+    paginaActual = Math.min(
+
+        Math.max(paginaActual, 1),
+
+        totalPaginas
+
+    );
+
+    const inicio =
+
+        (paginaActual - 1) * CONFIG.registrosPorPagina;
+
+    const registros = registrosDetalle.slice(
+
+        inicio,
+
+        inicio + CONFIG.registrosPorPagina
+
+    );
+
+    cuerpo.innerHTML = registros.length
+
+        ? registros.map(registro => `
+
+            <tr>
+
+                <td>${escaparHTML(registro.empresa)}</td>
+
+                <td>${registro.informe}</td>
+
+                <td>${escaparHTML(registro.cuenta)}</td>
+
+                <td>${escaparHTML(registro.nombreCuenta)}</td>
+
+                <td>${escaparHTML(registro.nit || "—")}</td>
+
+                <td>${escaparHTML(registro.tercero || "—")}</td>
+
+                <td>${registro.anio}</td>
+
+                <td>${MESES[registro.mes - 1]}</td>
+
+                <td>
+
+                    ${formatoMoneda(registro.valor)}
+
+                </td>
+
+            </tr>
+
+        `).join("")
+
+        : `<tr><td colspan="9" class="no-data">
+
+            No se encontraron registros.
+
+           </td></tr>`;
+
+    escribir(
+
+        "cantidadRegistros",
+
+        totalRegistros.toLocaleString("es-CO") +
+
+        " registros encontrados"
+
+    );
+
+    // Evita sumar cuentas principales junto con sus subcuentas.
+
+    const registrosSinDuplicidad = eliminarDuplicidadJerarquica(
+
+        registrosDetalle
+
+    );
+
+    const total = sumar(registrosSinDuplicidad, "valor");
+
+    actualizarIndicador("totalDetalleCuentas", total);
+
+    const columna = filtrosActuales.informe === "ER"
+
+        ? "Movimiento mes a mes"
+
+        : "Nuevo saldo";
+
+    escribir("tituloColumnaValor", columna);
+
+    escribir(
+
+        "columnaOrigen",
+
+        "Columna utilizada: " + columna + " | Signo original"
+
+    );
+
+    escribir(
+
+        "infoPagina",
+
+        `Página ${paginaActual} de ${totalPaginas}`
+
+    );
+
+    const btnAnterior = elemento("btnAnterior");
+
+    const btnSiguiente = elemento("btnSiguiente");
+
+    if (btnAnterior) {
+
+        btnAnterior.disabled = paginaActual <= 1;
+
+    }
+
+    if (btnSiguiente) {
+
+        btnSiguiente.disabled = paginaActual >= totalPaginas;
+
+    }
+
+}
+
+
+/* =========================================================
+   27. EXPORTACIÓN A EXCEL
+   ========================================================= */
+
+function exportarExcel() {
+
+    if (!registrosDetalle.length) {
+
+        alert("No existen registros para exportar.");
+
+        return;
+
+    }
+
+    const libro = XLSX.utils.book_new();
+
+    const detalle = registrosDetalle.map(registro => ({
+
+        Empresa: registro.empresa,
+
+        Informe: registro.informe,
+
+        Cuenta: registro.cuenta,
+
+        "Nombre cuenta": registro.nombreCuenta,
+
+        NIT: registro.nit,
+
+        Tercero: registro.tercero,
+
+        Año: registro.anio,
+
+        Mes: MESES[registro.mes - 1],
+
+        [
+
+            registro.informe === "ER"
+
+                ? "Movimiento mes a mes"
+
+                : "Nuevo saldo"
+
+        ]: registro.valor
+
+    }));
+
+    const hojaDetalle = XLSX.utils.json_to_sheet(detalle);
+
+    hojaDetalle["!cols"] = [
+
+        { wch: 25 },
+
+        { wch: 10 },
+
+        { wch: 15 },
+
+        { wch: 40 },
+
+        { wch: 18 },
+
+        { wch: 35 },
+
+        { wch: 10 },
+
+        { wch: 15 },
+
+        { wch: 25 }
+
+    ];
+
+    XLSX.utils.book_append_sheet(
+
+        libro,
+
+        hojaDetalle,
+
+        "Detalle contable"
+
+    );
+
+    const filtros = filtrosActuales;
+
+    if (filtros.informe === "ER") {
+
+        const resultados = calcularERPorEmpresa(filtros);
+
+        const resumen = resultados.map(r => ({
+
+            Empresa: r.empresa,
+
+            Ingresos: r.ingresos,
+
+            Costos: r.costos,
+
+            Gastos: r.gastos,
+
+            "Utilidad antes de impuestos":
+
+                r.utilidadAntesImpuestos,
+
+            "Gasto no deducible cuenta 53":
+
+                r.gastoNoDeducible,
+
+            "Base gravable provisional":
+
+                r.baseGravable,
+
+            "Impuesto de renta":
+
+                r.impuestoRenta,
+
+            "Utilidad neta proyectada":
+
+                r.utilidadNeta,
+
+            "Margen neto %":
+
+                r.margenNeto
+
+        }));
+
+        XLSX.utils.book_append_sheet(
+
+            libro,
+
+            XLSX.utils.json_to_sheet(resumen),
+
+            "Resumen ER"
+
+        );
+
+        const mensual = calcularMensualER(filtros)
+
+            .filter(r => r.tieneDatos)
+
+            .map(r => ({
+
+                Mes: r.nombreMes,
+
+                Ingresos: r.ingresos,
+
+                Costos: r.costos,
+
+                Gastos: r.gastos,
+
+                "Utilidad antes de impuestos":
+
+                    r.utilidadAntesImpuestos,
+
+                "Gasto no deducible cuenta 53":
+
+                    r.gastoNoDeducible,
+
+                "Base gravable":
+
+                    r.baseGravable,
+
+                "Impuesto mensual":
+
+                    r.impuestoRenta,
+
+                "Impuesto acumulado":
+
+                    r.impuestoRentaAcumulado,
+
+                "Ajuste provisión mensual":
+
+                    r.ajusteProvisionMensual,
+
+                "Utilidad neta":
+
+                    r.utilidadNeta
+
+            }));
+
+        XLSX.utils.book_append_sheet(
+
+            libro,
+
+            XLSX.utils.json_to_sheet(mensual),
+
+            "ER mensual"
+
+        );
+
+    } else {
+
+        const resultados = calcularEFPorEmpresa(filtros);
+
+        const resumen = resultados.map(r => ({
+
+            Empresa: r.empresa,
+
+            Activos: r.activos,
+
+            Pasivos: r.pasivos,
+
+            Patrimonio: r.patrimonio,
+
+            "Diferencia contable": r.diferencia,
+
+            "Endeudamiento %": r.endeudamiento
+
+        }));
+
+        XLSX.utils.book_append_sheet(
+
+            libro,
+
+            XLSX.utils.json_to_sheet(resumen),
+
+            "Resumen EF"
+
+        );
+
+    }
+
+    const nombreEmpresa = filtros.empresa.replace(
+
+        /[^a-zA-Z0-9_-]/g,
+
+        "_"
+
+    );
+
+    const nombreArchivo =
+
+        `BP_RYS_${nombreEmpresa}_${filtros.informe}_` +
+
+        `${filtros.anio}_${filtros.mes}.xlsx`;
+
+    XLSX.writeFile(libro, nombreArchivo);
+
+}
+
+
+/* =========================================================
+   28. VALIDACIÓN DE COBERTURA DEL PERIODO
+   ========================================================= */
+
+function informarCobertura(filtros) {
+
+    const empresas = obtenerEmpresasSeleccionadas();
+
+    const sinCorte = empresas.filter(empresa => {
+
+        return !datosOriginales.some(registro =>
+
+            registro.empresa === empresa &&
+
+            registro.informe === filtros.informe &&
+
+            registro.anio === filtros.anio &&
+
+            registro.mes === filtros.mes
+
+        );
+
+    });
+
+    const mensajes = [];
+
+    if (!filtros.mes) {
+
+        mensajes.push(
+
+            "No existe información para los filtros seleccionados."
+
+        );
+
+    } else if (sinCorte.length) {
+
+        mensajes.push(
+
+            "Empresas sin información en el mes de corte: " +
+
+            sinCorte.join(", ") +
+
+            ". Los resultados del grupo pueden estar incompletos."
+
+        );
+
+    }
+
+    if (advertencias.length) {
+
+        mensajes.push(...advertencias.slice(0, 3));
+
+    }
+
+    if (mensajes.length) {
+
+        escribir("errorMessage", mensajes.join(" | "));
+
+        mostrar("errorContainer", true);
+
+    } else {
+
+        mostrar("errorContainer", false);
+
+    }
+
+}
+
+
+/* =========================================================
+   29. ACTUALIZACIÓN PRINCIPAL DEL DASHBOARD
+   ========================================================= */
+
+function actualizarDashboard() {
+
+    if (!datosOriginales.length) return;
+
+    const filtros = leerFiltros();
+
+    destruirTodosGraficos();
+
+    const empresaSeleccionada = filtros.empresa === "TODAS"
+
+        ? "Todas las empresas"
+
+        : filtros.empresa;
+
+    escribir(
+
+        "empresaSeleccionada",
+
+        empresaSeleccionada
+
+    );
+
+    const nombrePeriodo = filtros.mes
+
+        ? MESES[filtros.mes - 1] + " " + filtros.anio
+
+        : "Sin información";
+
+    escribir(
+
+        "periodoSeleccionado",
+
+        filtros.informe === "ER" &&
+
+        filtros.periodo === "ACUMULADO" &&
+
+        filtros.mes
+
+            ? `Enero - ${nombrePeriodo}`
+
+            : nombrePeriodo
+
+    );
+
+    const ultimoMes = obtenerUltimoMes(
+
+        filtros.anio,
+
+        filtros.informe,
+
+        obtenerEmpresasSeleccionadas()
+
+    );
+
+    escribir(
+
+        "fechaCorte",
+
+        ultimoMes
+
+            ? MESES[ultimoMes - 1] + " " + filtros.anio
+
+            : "Sin información"
+
+    );
+
+    mostrar("seccionER", filtros.informe === "ER");
+
+    mostrar("seccionEF", filtros.informe === "EF");
+
+    const filtroPeriodo = elemento("filtroPeriodo");
+
+    if (filtroPeriodo) {
+
+        filtroPeriodo.disabled = filtros.informe === "EF";
+
+    }
+
+    actualizarOpcionesClaseCuenta(filtros.informe);
+
+    informarCobertura(filtros);
+
+    if (filtros.informe === "ER") {
+
+        actualizarDashboardER(filtros);
+
+    } else {
+
+        actualizarDashboardEF(filtros);
+
+    }
+
+    actualizarDetalleCuentas();
+
+}
+
+
+/* =========================================================
+   30. ACTUALIZACIÓN ESPECÍFICA ER
+   ========================================================= */
+
+function actualizarDashboardER(filtros) {
+
+    // Indicadores de la empresa seleccionada.
+
+    const resultados = calcularERPorEmpresa(filtros);
+
+    const total = consolidarER(resultados);
+
+    // El comparativo siempre muestra todas las empresas.
+
+    const comparativo = calcularERPorEmpresa({
+
+        ...filtros,
+
+        empresa: "TODAS"
+
+    });
+
+    // Evolución mensual de la empresa seleccionada.
+
+    const mensual = calcularMensualER(filtros);
+
+    const resultadosAcumulados = calcularERPorEmpresa({
+
+        ...filtros,
+
+        periodo: "ACUMULADO"
+
+    });
+
+    const acumulado = consolidarER(resultadosAcumulados);
+
+    renderizarIndicadoresER(total);
+
+    renderizarCalculoRenta(total);
+
+    renderizarComparativoER(comparativo);
+
+    renderizarTablaMensualER(mensual, acumulado);
+
+    renderizarTablaMensualRenta(mensual, acumulado);
+
+    renderizarGraficosER(mensual, comparativo, total);
+
+    // Si no hay datos, no presentar ceros como cifras reales.
+
+    if (!resultados.length) {
+
+        [
+
+            "totalIngresos",
+
+            "totalCostos",
+
+            "totalGastos",
+
+            "utilidadAntesImpuestos",
+
+            "gastoNoDeducible",
+
+            "baseGravable",
+
+            "impuestoRenta",
+
+            "utilidadNeta",
+
+            "rentaIngresos",
+
+            "rentaCostos",
+
+            "rentaGastos",
+
+            "rentaUtilidadAntes",
+
+            "rentaNoDeducible",
+
+            "rentaBaseGravable",
+
+            "rentaImpuesto",
+
+            "rentaUtilidadNeta"
+
+        ].forEach(id => escribir(id, "—"));
+
+    }
+
+}
+
+
+/* =========================================================
+   31. ACTUALIZACIÓN ESPECÍFICA EF
+   ========================================================= */
+
+function actualizarDashboardEF(filtros) {
+
+    const resultados = calcularEFPorEmpresa(filtros);
+
+    const total = consolidarEF(resultados);
+
+    const comparativo = calcularEFPorEmpresa({
+
+        ...filtros,
+
+        empresa: "TODAS"
+
+    });
+
+    const mensual = calcularMensualEF(filtros);
+
+    renderizarIndicadoresEF(total);
+
+    renderizarComparativoEF(comparativo);
+
+    renderizarTablaMensualEF(mensual);
+
+    renderizarGraficosEF(mensual, comparativo, total);
+
+    if (!resultados.length) {
+
+        [
+
+            "totalActivos",
+
+            "totalPasivos",
+
+            "totalPatrimonio",
+
+            "diferenciaBalance"
+
+        ].forEach(id => escribir(id, "—"));
+
+    }
+
+}
+
+
+/* =========================================================
+   32. LIMPIAR FILTROS
+   ========================================================= */
+
+function limpiarFiltros() {
+
+    if (elemento("filtroEmpresa")) {
+
+        elemento("filtroEmpresa").value = "TODAS";
+
+    }
+
+    if (elemento("filtroInforme")) {
+
+        elemento("filtroInforme").value = "ER";
+
+    }
+
+    if (elemento("filtroAnio")) {
+
+        elemento("filtroAnio").value = aniosDisponibles[0];
+
+    }
+
+    if (elemento("filtroPeriodo")) {
+
+        elemento("filtroPeriodo").value = "ACUMULADO";
+
+    }
+
+    if (elemento("filtroClaseCuenta")) {
+
+        elemento("filtroClaseCuenta").value = "TODAS";
+
+    }
+
+    if (elemento("nivelCuenta")) {
+
+        elemento("nivelCuenta").value = "TODOS";
+
+    }
+
+    if (elemento("buscadorCuenta")) {
+
+        elemento("buscadorCuenta").value = "";
+
+    }
+
+    if (elemento("buscadorTercero")) {
+
+        elemento("buscadorTercero").value = "";
+
+    }
+
+    actualizarFiltroMes();
+
+    if (elemento("filtroMes")) {
+
+        elemento("filtroMes").value = "ULTIMO";
+
+    }
+
+    actualizarDashboard();
+
+}
+
+
+/* =========================================================
+   33. EVENTOS DEL DASHBOARD
+   ========================================================= */
+
+function configurarEventos() {
+
+    [
+
+        "filtroEmpresa",
+
+        "filtroInforme",
+
+        "filtroAnio"
+
+    ].forEach(id => {
+
+        elemento(id)?.addEventListener("change", () => {
+
+            actualizarFiltroMes();
+
+            actualizarDashboard();
+
+        });
+
+    });
+
+    [
+
+        "filtroMes",
+
+        "filtroPeriodo"
+
+    ].forEach(id => {
+
+        elemento(id)?.addEventListener(
+
+            "change",
+
+            actualizarDashboard
+
+        );
+
+    });
+
+    [
+
+        "filtroClaseCuenta",
+
+        "nivelCuenta"
+
+    ].forEach(id => {
+
+        elemento(id)?.addEventListener(
+
+            "change",
+
+            actualizarDetalleCuentas
+
+        );
+
+    });
+
+    [
+
+        "buscadorCuenta",
+
+        "buscadorTercero"
+
+    ].forEach(id => {
+
+        elemento(id)?.addEventListener(
+
+            "input",
+
+            actualizarDetalleCuentas
+
+        );
+
+    });
+
+    elemento("btnActualizar")?.addEventListener(
+
+        "click",
+
+        cargarExcel
+
+    );
+
+    elemento("btnLimpiar")?.addEventListener(
+
+        "click",
+
+        limpiarFiltros
+
+    );
+
+    elemento("btnExportar")?.addEventListener(
+
+        "click",
+
+        exportarExcel
+
+    );
+
+    elemento("btnAnterior")?.addEventListener("click", () => {
+
+        if (paginaActual > 1) {
+
+            paginaActual--;
+
+            renderizarDetalleCuentas();
+
+        }
+
+    });
+
+    elemento("btnSiguiente")?.addEventListener("click", () => {
+
+        const totalPaginas = Math.ceil(
+
+            registrosDetalle.length / CONFIG.registrosPorPagina
+
+        );
+
+        if (paginaActual < totalPaginas) {
+
+            paginaActual++;
+
+            renderizarDetalleCuentas();
+
+        }
+
+    });
+
+}
+
+
+/* =========================================================
+   34. INICIALIZACIÓN DE LA APLICACIÓN
+   ========================================================= */
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    console.log(
+
+        "BP GRUPO RYS - Dashboard Financiero iniciado"
+
+    );
+
+    configurarEventos();
+
+    cargarExcel();
+
+});
+
+
+/* =========================================================
+   FIN DEL ARCHIVO APP.JS
+   BP GRUPO RYS
+   ========================================================= */
