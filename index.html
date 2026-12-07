@@ -104,11 +104,8 @@
 
                     <div class="filter-group">
 
-                        <label for="filtroEmpresa">Empresa</label>
-
-                        <select id="filtroEmpresa">
-                            <option value="TODAS">Todas las empresas</option>
-                        </select>
+                        <span class="etiqueta-multiselect">Empresa</span>
+                        <details id="filtroEmpresa" class="empresa-multiselect"></details>
 
                     </div>
 
@@ -174,8 +171,9 @@
             <section class="period-banner">
 
                 <div>
-                    <span class="period-label">Empresa seleccionada</span>
+                    <span class="period-label">Empresas seleccionadas</span>
                     <strong id="empresaSeleccionada">Todas las empresas</strong>
+                    <div id="empresasSeleccionadasEtiquetas" class="empresa-etiquetas"></div>
                 </div>
 
                 <div>
@@ -981,10 +979,8 @@
 
                 <div class="account-filters">
                     <div class="filter-group">
-                        <label for="filtroEmpresaDetalle">Empresa</label>
-                        <select id="filtroEmpresaDetalle">
-                            <option value="TODAS">Todas las empresas</option>
-                        </select>
+                        <span class="etiqueta-multiselect">Empresa</span>
+                        <details id="filtroEmpresaDetalle" class="empresa-multiselect"></details>
                     </div>
 
                     <div class="filter-group">
@@ -1042,6 +1038,7 @@
                     </span>
                 </div>
 
+                <p id="avisoCoberturaDetalle" class="aviso-detalle" role="status" hidden></p>
                 <p id="avisoDiferenciasJerarquicas" role="status" hidden></p>
 
                 <div class="table-responsive">
@@ -1181,6 +1178,26 @@
         </footer>
 
     </div>
+
+
+    <template id="plantillaEmpresaMultiselect">
+        <summary aria-label="Empresa">
+            <span data-resumen>Seleccionar empresas</span>
+        </summary>
+        <div class="empresa-menu">
+            <input type="search" aria-label="Buscar empresa" placeholder="Buscar empresa">
+            <div class="empresa-opciones">
+                <label class="empresa-casilla"><input type="checkbox" data-todas> Seleccionar todas</label>
+                <div data-opciones></div>
+                <p data-sin-coincidencias hidden>Sin coincidencias.</p>
+            </div>
+            <div class="empresa-acciones">
+                <button type="button" class="btn-secondary" data-limpiar>Deseleccionar todas</button>
+                <output data-cantidad aria-live="polite"></output>
+            </div>
+            <button type="button" class="btn-primary" data-aplicar>Aplicar</button>
+        </div>
+    </template>
 
 </body>
 

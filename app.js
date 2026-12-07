@@ -107,6 +107,8 @@ let datosContables = [];
 let registrosDetalle = [];
 let encabezadosDetalle = [];
 let filtrosDetalle = null;
+let selectorEmpresasPrincipal;
+let selectorEmpresasDetalle;
 
 let empresasDisponibles = [];
 
@@ -122,7 +124,7 @@ let advertencias = [];
 
 let filtrosActuales = {
 
-    empresa: "TODAS",
+    empresas: [],
 
     informe: "ER",
 
@@ -1605,6 +1607,109 @@ function llenarSelect(id, opciones, valorSeleccionado) {
 }
 
 
+function crearSelectorEmpresas(id, alAplicar) {
+    const control = elemento(id);
+    control.append(elemento("plantillaEmpresaMultiselect").content.cloneNode(true));
+    const resumen = control.querySelector("[data-resumen]");
+    const buscador = control.querySelector("input[type=search]");
+    const lista = control.querySelector("[data-opciones]");
+    const sinCoincidencias = control.querySelector("[data-sin-coincidencias]");
+    const todas = control.querySelector("[data-todas]");
+    const cantidad = control.querySelector("[data-cantidad]");
+    const disparador = control.querySelector("summary");
+    let opciones = [];
+    let seleccion = null;
+    let borrador = new Set();
+    let casillas = [];
+
+    function actualizarEstado() {
+        const total = borrador.size;
+        todas.checked = opciones.length > 0 && total === opciones.length;
+        todas.indeterminate = total > 0 && total < opciones.length;
+        todas.disabled = !opciones.length;
+        cantidad.textContent = total === 1 ? "1 seleccionada" : total + " seleccionadas";
+        for (const { casilla } of casillas) casilla.checked = borrador.has(casilla.value);
+    }
+
+    function filtrarOpciones() {
+        const consulta = normalizarTexto(buscador.value);
+        let visibles = 0;
+        for (const { etiqueta, nombre } of casillas) {
+            etiqueta.hidden = !nombre.includes(consulta);
+            if (!etiqueta.hidden) visibles++;
+        }
+        sinCoincidencias.hidden = visibles > 0;
+    }
+
+    function seleccionar(empresas) {
+        const elegidas = new Set(empresas);
+        seleccion = opciones.filter(empresa => elegidas.has(empresa));
+        borrador = new Set(seleccion);
+        resumen.textContent = seleccion.length === 0 ? "Seleccionar empresas"
+            : seleccion.length === opciones.length ? "Todas las empresas"
+            : seleccion.length === 1 ? seleccion[0]
+            : seleccion.length + " empresas seleccionadas";
+        disparador.setAttribute("aria-label", "Empresa: " + resumen.textContent);
+        actualizarEstado();
+    }
+
+    function cargarOpciones(empresas) {
+        opciones = [...empresas];
+        casillas = opciones.map(empresa => {
+            const etiqueta = document.createElement("label");
+            etiqueta.className = "empresa-casilla";
+            const casilla = document.createElement("input");
+            casilla.type = "checkbox";
+            casilla.value = empresa;
+            etiqueta.append(casilla, document.createTextNode(empresa));
+            casilla.addEventListener("change", () => {
+                if (casilla.checked) borrador.add(empresa);
+                else borrador.delete(empresa);
+                actualizarEstado();
+            });
+            return { etiqueta, casilla, nombre: normalizarTexto(empresa) };
+        });
+        lista.replaceChildren(...casillas.map(({ etiqueta }) => etiqueta));
+        seleccionar(seleccion ?? opciones);
+        filtrarOpciones();
+    }
+
+    control.addEventListener("toggle", () => {
+        if (!control.open) return;
+        borrador = new Set(seleccion ?? []);
+        buscador.value = "";
+        actualizarEstado();
+        filtrarOpciones();
+        buscador.focus();
+    });
+    buscador.addEventListener("input", filtrarOpciones);
+    todas.addEventListener("change", () => {
+        borrador = new Set(todas.checked ? opciones : []);
+        actualizarEstado();
+    });
+    control.querySelector("[data-limpiar]").addEventListener("click", () => {
+        borrador.clear();
+        actualizarEstado();
+    });
+    control.querySelector("[data-aplicar]").addEventListener("click", () => {
+        seleccionar(borrador);
+        control.open = false;
+        disparador.focus();
+        alAplicar();
+    });
+    control.addEventListener("keydown", evento => {
+        if (evento.key !== "Escape" || !control.open) return;
+        control.open = false;
+        disparador.focus();
+    });
+    document.addEventListener("click", evento => {
+        if (control.open && !control.contains(evento.target)) control.open = false;
+    });
+
+    return { cargarOpciones, seleccionar, obtener: () => [...(seleccion ?? [])] };
+}
+
+
 function prepararFiltros() {
 
     empresasDisponibles = [
@@ -1619,37 +1724,10 @@ function prepararFiltros() {
 
     ].sort((a, b) => b - a);
 
-    const empresaAnterior = elemento("filtroEmpresa")?.value;
+    selectorEmpresasPrincipal.cargarOpciones(empresasDisponibles);
+    selectorEmpresasDetalle.cargarOpciones(empresasDisponibles);
 
     const anioAnterior = elemento("filtroAnio")?.value;
-
-    llenarSelect(
-
-        "filtroEmpresa",
-
-        [
-
-            {
-
-                valor: "TODAS",
-
-                texto: "Todas las empresas"
-
-            },
-
-            ...empresasDisponibles.map(empresa => ({
-
-                valor: empresa,
-
-                texto: empresa
-
-            }))
-
-        ],
-
-        empresaAnterior || "TODAS"
-
-    );
 
     llenarSelect(
 
@@ -1672,16 +1750,9 @@ function prepararFiltros() {
 }
 
 
-function obtenerEmpresasSeleccionadas() {
-
-    const empresa = elemento("filtroEmpresa")?.value || "TODAS";
-
-    return empresa === "TODAS"
-
-        ? empresasDisponibles
-
-        : [empresa];
-
+function actualizarFiltrosPrincipales() {
+    actualizarFiltroMes();
+    actualizarDashboard();
 }
 
 
@@ -1712,7 +1783,7 @@ function actualizarFiltroMes() {
 
     const informe = elemento("filtroInforme")?.value || "ER";
 
-    const empresas = obtenerEmpresasSeleccionadas();
+    const empresas = selectorEmpresasPrincipal.obtener();
 
     const mesAnterior = elemento("filtroMes")?.value;
 
@@ -1771,8 +1842,6 @@ function actualizarFiltroMes() {
 
 function leerFiltros() {
 
-    const empresa = elemento("filtroEmpresa")?.value || "TODAS";
-
     const informe = elemento("filtroInforme")?.value || "ER";
 
     const anio = Number(elemento("filtroAnio")?.value);
@@ -1781,7 +1850,7 @@ function leerFiltros() {
 
     const periodo = elemento("filtroPeriodo")?.value || "ACUMULADO";
 
-    const empresas = obtenerEmpresasSeleccionadas();
+    const empresas = selectorEmpresasPrincipal.obtener();
 
     const ultimoMes = obtenerUltimoMes(
 
@@ -1801,7 +1870,7 @@ function leerFiltros() {
 
     filtrosActuales = {
 
-        empresa,
+        empresas,
 
         informe,
 
@@ -1824,7 +1893,7 @@ function leerFiltros() {
 
 function filtrarRegistros({
 
-    empresa = "TODAS",
+    empresas,
 
     informe = "ER",
 
@@ -1846,17 +1915,7 @@ function filtrarRegistros({
 
         if (registro.anio !== anio) return false;
 
-        if (
-
-            empresa !== "TODAS" &&
-
-            registro.empresa !== empresa
-
-        ) {
-
-            return false;
-
-        }
+        if (!empresas.includes(registro.empresa)) return false;
 
         // EF nunca acumula saldos mensuales.
 
@@ -2025,19 +2084,13 @@ function calcularER(registros) {
 
 function calcularERPorEmpresa(filtros) {
 
-    const empresas = filtros.empresa === "TODAS"
-
-        ? empresasDisponibles
-
-        : [filtros.empresa];
-
-    return empresas.map(empresa => {
+    return filtros.empresas.map(empresa => {
 
         const registros = filtrarRegistros({
 
             ...filtros,
 
-            empresa,
+            empresas: [empresa],
 
             informe: "ER"
 
@@ -2356,7 +2409,7 @@ function filaComparativoER(resultado, total = false) {
 }
 
 
-function renderizarComparativoER(resultados) {
+function renderizarComparativoER(resultados, total, etiquetaTotal) {
 
     const cuerpo = elemento("cuerpoComparativoEmpresas");
 
@@ -2374,13 +2427,11 @@ function renderizarComparativoER(resultados) {
 
            </td></tr>`;
 
-    const total = consolidarER(resultados);
-
-    pie.innerHTML = resultados.length
+    pie.innerHTML = resultados.some(r => r.tieneDatos)
 
         ? filaComparativoER({
 
-            empresa: "TOTAL GRUPO",
+            empresa: etiquetaTotal,
 
             ...total
 
@@ -2748,19 +2799,13 @@ function calcularEF(registros) {
 
 function calcularEFPorEmpresa(filtros) {
 
-    const empresas = filtros.empresa === "TODAS"
-
-        ? empresasDisponibles
-
-        : [filtros.empresa];
-
-    return empresas.map(empresa => {
+    return filtros.empresas.map(empresa => {
 
         const registros = filtrarRegistros({
 
             ...filtros,
 
-            empresa,
+            empresas: [empresa],
 
             informe: "EF",
 
@@ -2946,7 +2991,7 @@ function filaComparativoEF(resultado, total = false) {
 
             <td class="${
 
-                Math.abs(resultado.diferencia) < 1
+                resultado.diferencia == null ? "" : Math.abs(resultado.diferencia) < 1
 
                     ? "valor-positivo"
 
@@ -2967,7 +3012,7 @@ function filaComparativoEF(resultado, total = false) {
 }
 
 
-function renderizarComparativoEF(resultados) {
+function renderizarComparativoEF(resultados, total, etiquetaTotal) {
 
     const cuerpo = elemento("cuerpoComparativoEF");
 
@@ -2985,13 +3030,13 @@ function renderizarComparativoEF(resultados) {
 
            </td></tr>`;
 
-    pie.innerHTML = resultados.length
+    pie.innerHTML = resultados.some(r => r.tieneDatos)
 
         ? filaComparativoEF({
 
-            empresa: "TOTAL GRUPO",
+            empresa: etiquetaTotal,
 
-            ...consolidarEF(resultados)
+            ...total
 
         }, true)
 
@@ -3782,51 +3827,6 @@ function renderizarGraficosEF(mensual, comparativo, total) {
    25. FILTROS DE CUENTAS CONTABLES
    ========================================================= */
 
-function prepararControlesDetalle() {
-    const panel = elemento("tablaDetalleCuentas")?.closest(".accounts-panel");
-    if (!panel) return;
-
-    // Admite tanto el HTML original como el bloque de filtros actualizado.
-    panel.querySelector("#buscadorTercero")?.closest(".filter-group")?.remove();
-    const contenedor = panel.querySelector(".account-filters");
-    const antesDe = contenedor.firstElementChild;
-
-    for (const [id, titulo] of [
-        ["filtroEmpresaDetalle", "Empresa"],
-        ["filtroInformeDetalle", "Tipo de informe"],
-        ["filtroAnioDetalle", "A?o"]
-    ]) {
-        if (elemento(id)) continue;
-        const grupo = document.createElement("div");
-        grupo.className = "filter-group";
-        const etiqueta = document.createElement("label");
-        etiqueta.htmlFor = id;
-        etiqueta.textContent = titulo;
-        const select = document.createElement("select");
-        select.id = id;
-        grupo.append(etiqueta, select);
-        contenedor.insertBefore(grupo, antesDe);
-    }
-
-    const tabla = elemento("tablaDetalleCuentas");
-    const encabezado = tabla.tHead.rows[0];
-    if (encabezado.id !== "encabezadoDetalleCuentas") {
-        encabezado.id = "encabezadoDetalleCuentas";
-        encabezado.innerHTML = '<th scope="col">Cuenta contable</th>' +
-            '<th scope="col">Nombre de la cuenta</th>';
-    }
-    escribir("cantidadRegistros", "0 cuentas encontradas");
-    tabla.deleteTFoot();
-
-    if (!elemento("avisoDiferenciasJerarquicas")) {
-        const aviso = document.createElement("p");
-        aviso.id = "avisoDiferenciasJerarquicas";
-        aviso.setAttribute("role", "status");
-        aviso.hidden = true;
-        panel.querySelector(".table-info").after(aviso);
-    }
-}
-
 function seleccionarOpcionDetalle(id, opciones) {
     llenarSelect(id, opciones, elemento(id).value);
     return elemento(id).value;
@@ -3839,28 +3839,28 @@ function nivelCuentaDetalle(cuenta) {
 function actualizarDetalleCuentas() {
     if (!datosOriginales.length) return;
 
-    const empresa = seleccionarOpcionDetalle("filtroEmpresaDetalle", [
-        { valor: "TODAS", texto: "Todas las empresas" },
-        ...empresasDisponibles.map(valor => ({ valor, texto: valor }))
-    ]);
-    const datosEmpresa = datosOriginales.filter(registro =>
-        empresa === "TODAS" || registro.empresa === empresa
-    );
+    const empresas = selectorEmpresasDetalle.obtener();
+    const datosEmpresa = datosOriginales.filter(registro => empresas.includes(registro.empresa));
+    const datosOpciones = empresas.length ? datosEmpresa : datosOriginales;
     const tipos = [
-        { valor: "ER", texto: "ER ? Estado de resultados" },
-        { valor: "EF", texto: "EF ? Estado financiero" }
+        { valor: "ER", texto: "ER — Estado de resultados" },
+        { valor: "EF", texto: "EF — Estado financiero" }
     ];
     const informe = seleccionarOpcionDetalle("filtroInformeDetalle",
-        tipos.filter(tipo => datosEmpresa.some(registro => registro.informe === tipo.valor))
+        tipos.filter(tipo => datosOpciones.some(registro => registro.informe === tipo.valor))
     );
     const datosInforme = datosEmpresa.filter(registro => registro.informe === informe);
-    const anios = [...new Set(datosInforme.map(registro => registro.anio))].sort((a, b) => b - a);
+    const anios = [...new Set(datosOpciones.filter(registro => registro.informe === informe)
+        .map(registro => registro.anio))].sort((a, b) => b - a);
     const anio = Number(seleccionarOpcionDetalle("filtroAnioDetalle",
         anios.map(valor => ({ valor, texto: valor }))
     ));
     const datosCorte = datosInforme.filter(registro => registro.anio === anio);
     const mes = datosCorte.reduce((ultimo, registro) => Math.max(ultimo, registro.mes), 0);
-    filtrosDetalle = { empresa, informe, anio, mes };
+    filtrosDetalle = { empresas, informe, anio, mes };
+    const cobertura = mensajeCobertura(filtrosDetalle);
+    escribir("avisoCoberturaDetalle", cobertura);
+    mostrar("avisoCoberturaDetalle", Boolean(cobertura));
     encabezadosDetalle = [
         "Cuenta contable",
         "Nombre de la cuenta",
@@ -3870,7 +3870,7 @@ function actualizarDetalleCuentas() {
 
     const nombresClase = {
         1: "Activos", 2: "Pasivos", 3: "Patrimonio", 4: "Ingresos",
-        5: "Gastos", 6: "Costos de ventas", 7: "Costos de producci?n"
+        5: "Gastos", 6: "Costos de ventas", 7: "Costos de producción"
     };
     const clases = [...new Set(datosCorte.map(registro => registro.clase))].sort();
     const clase = seleccionarOpcionDetalle("filtroClaseCuenta", [
@@ -3894,6 +3894,7 @@ function actualizarDetalleCuentas() {
         (nivel === "TODOS" || nivelCuentaDetalle(cuenta.cuenta) === nivel) &&
         cuenta.textoBusqueda.includes(busqueda)
     );
+    elemento("btnExportar").disabled = !registrosDetalle.length;
     const cuentasVisibles = new Set(registrosDetalle.map(registro => registro.cuenta));
     const diferenciasVisibles = diferencias.filter(diferencia => cuentasVisibles.has(diferencia.cuenta));
     const ejemplos = diferenciasVisibles.slice(0, 3).map(({ empresa, cuenta, mes, valor, subtotal }) =>
@@ -4034,16 +4035,16 @@ function renderizarDetalleCuentas() {
             const valores = [...registro.meses, registro.cierre].map(valor => {
                 const clase = valor === null ? "valor-sin-dato" : valor <= 0 ? claseValor(valor) : "";
                 return '<td class="' + clase + '">' +
-                    (valor === null ? "?" : formatoMoneda(valor)) + "</td>";
+                    (valor === null ? "—" : formatoMoneda(valor)) + "</td>";
             }).join("");
             return `<tr>
                 <td>${escaparHTML(registro.cuenta)}</td>
-                <td>${escaparHTML(registro.nombreCuenta || "?")}</td>
+                <td>${escaparHTML(registro.nombreCuenta || "—")}</td>
                 ${valores}
             </tr>`;
         }).join("")
         : `<tr><td colspan="${encabezadosDetalle.length}" class="no-data">
-            No se encontraron cuentas.
+            ${filtrosDetalle.empresas.length ? "No se encontraron cuentas." : "Selecciona al menos una empresa."}
            </td></tr>`;
 
     escribir("cantidadRegistros", totalRegistros.toLocaleString("es-CO") +
@@ -4108,16 +4109,19 @@ function exportarExcel() {
     ];
 
     XLSX.utils.book_append_sheet(libro, hojaDetalle, "Detalle contable");
-    const { empresa, informe, anio, mes } = filtrosDetalle;
-    const informacion = XLSX.utils.aoa_to_sheet([
-        ["Empresa", empresa === "TODAS" ? "Todas las empresas" : empresa],
-        ["Informe", informe],
-        ["A?o", anio],
-        ["Periodo", mes === 1 ? MESES[0] : "Enero - " + MESES[mes - 1]]
-    ]);
-    XLSX.utils.book_append_sheet(libro, informacion, "Filtros del detalle");
-
+    const { empresas, informe, anio, mes } = filtrosDetalle;
     const filtros = filtrosActuales;
+    const generado = new Date().toLocaleString(CONFIG.idioma);
+    const metadatos = [
+        ["Hoja", "Empresas seleccionadas", "Informe", "Año", "Periodo", "Fecha de generación", "Cobertura"],
+        ["Detalle contable", empresas.join(" + "), informe, anio,
+            mes === 1 ? MESES[0] : "Enero - " + MESES[mes - 1], generado, mensajeCobertura(filtrosDetalle)]
+    ];
+    const agregarMetadatosResumen = (hoja, acumulado) => {
+        const corte = filtros.mes ? MESES[filtros.mes - 1] : "Sin corte";
+        metadatos.push([hoja, filtros.empresas.join(" + "), filtros.informe, filtros.anio,
+            acumulado && filtros.mes > 1 ? "Enero - " + corte : corte, generado, mensajeCobertura(filtros)]);
+    };
 
     if (filtros.informe === "ER") {
 
@@ -4168,6 +4172,7 @@ function exportarExcel() {
             "Resumen ER"
 
         );
+        agregarMetadatosResumen("Resumen ER", filtros.periodo === "ACUMULADO");
 
         const mensual = calcularMensualER(filtros)
 
@@ -4222,6 +4227,7 @@ function exportarExcel() {
             "ER mensual"
 
         );
+        agregarMetadatosResumen("ER mensual", true);
 
     } else {
 
@@ -4252,16 +4258,16 @@ function exportarExcel() {
             "Resumen EF"
 
         );
+        agregarMetadatosResumen("Resumen EF", false);
 
     }
 
-    const nombreEmpresa = empresa.replace(
+    const informacion = XLSX.utils.aoa_to_sheet(metadatos);
+    informacion["!cols"] = [25, 45, 12, 10, 24, 24, 50].map(wch => ({ wch }));
+    XLSX.utils.book_append_sheet(libro, informacion, "Información del reporte");
 
-        /[^a-zA-Z0-9_-]/g,
-
-        "_"
-
-    );
+    const nombreEmpresa = empresas.length === empresasDisponibles.length ? "TODAS"
+        : empresas.join("_Y_").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 100);
 
     const nombreArchivo =
 
@@ -4278,49 +4284,24 @@ function exportarExcel() {
    28. VALIDACIÓN DE COBERTURA DEL PERIODO
    ========================================================= */
 
+function mensajeCobertura({ empresas, informe, anio, mes }) {
+    if (!empresas.length) return "Selecciona al menos una empresa.";
+    if (!mes) return "Sin información de " + informe + " para " + empresas.join(", ") +
+        " en " + anio + ".";
+    const empresasConCorte = new Set(datosOriginales
+        .filter(registro => registro.informe === informe && registro.anio === anio && registro.mes === mes)
+        .map(registro => registro.empresa));
+    const empresasSinCorte = empresas.filter(empresa => !empresasConCorte.has(empresa));
+    return empresasSinCorte.length
+        ? "Sin información para " + empresasSinCorte.join(", ") + " en " +
+            MESES[mes - 1] + " de " + anio + " (" + informe + "). Los resultados pueden estar incompletos."
+        : "";
+}
+
+
 function informarCobertura(filtros) {
-
-    const empresas = obtenerEmpresasSeleccionadas();
-
-    const sinCorte = empresas.filter(empresa => {
-
-        return !datosOriginales.some(registro =>
-
-            registro.empresa === empresa &&
-
-            registro.informe === filtros.informe &&
-
-            registro.anio === filtros.anio &&
-
-            registro.mes === filtros.mes
-
-        );
-
-    });
-
-    const mensajes = [];
-
-    if (!filtros.mes) {
-
-        mensajes.push(
-
-            "No existe información para los filtros seleccionados."
-
-        );
-
-    } else if (sinCorte.length) {
-
-        mensajes.push(
-
-            "Empresas sin información en el mes de corte: " +
-
-            sinCorte.join(", ") +
-
-            ". Los resultados del grupo pueden estar incompletos."
-
-        );
-
-    }
+    const cobertura = mensajeCobertura(filtros);
+    const mensajes = cobertura ? [cobertura] : [];
 
     if (advertencias.length) {
 
@@ -4347,6 +4328,37 @@ function informarCobertura(filtros) {
    29. ACTUALIZACIÓN PRINCIPAL DEL DASHBOARD
    ========================================================= */
 
+function renderizarEmpresaSeleccionada(empresas) {
+    escribir("empresaSeleccionada", empresas.length ? empresas.join(" + ") : "Seleccionar empresas");
+    mostrar("empresaSeleccionada", empresas.length === 0);
+    const etiquetas = elemento("empresasSeleccionadasEtiquetas");
+    etiquetas.replaceChildren(...empresas.map(empresa => {
+        const etiqueta = document.createElement("button");
+        etiqueta.type = "button";
+        etiqueta.className = "empresa-etiqueta";
+        etiqueta.textContent = empresa + " ×";
+        etiqueta.setAttribute("aria-label", "Quitar " + empresa + " de la selección principal");
+        etiqueta.addEventListener("click", () => {
+            selectorEmpresasPrincipal.seleccionar(empresas.filter(nombre => nombre !== empresa));
+            actualizarFiltrosPrincipales();
+            elemento("filtroEmpresa").querySelector("summary").focus();
+        });
+        return etiqueta;
+    }));
+}
+
+
+function etiquetaTotalEmpresas(empresas) {
+    return empresas.length === empresasDisponibles.length ? "TOTAL GRUPO" : "TOTAL SELECCIONADO";
+}
+
+
+function prepararComparativo(empresas, resultados) {
+    const porEmpresa = new Map(resultados.map(resultado => [resultado.empresa, resultado]));
+    return empresas.map(empresa => porEmpresa.get(empresa) ?? { empresa });
+}
+
+
 function actualizarDashboard() {
 
     if (!datosOriginales.length) return;
@@ -4355,19 +4367,7 @@ function actualizarDashboard() {
 
     destruirTodosGraficos();
 
-    const empresaSeleccionada = filtros.empresa === "TODAS"
-
-        ? "Todas las empresas"
-
-        : filtros.empresa;
-
-    escribir(
-
-        "empresaSeleccionada",
-
-        empresaSeleccionada
-
-    );
+    renderizarEmpresaSeleccionada(filtros.empresas);
 
     const nombrePeriodo = filtros.mes
 
@@ -4397,7 +4397,7 @@ function actualizarDashboard() {
 
         filtros.informe,
 
-        obtenerEmpresasSeleccionadas()
+        filtros.empresas
 
     );
 
@@ -4413,9 +4413,10 @@ function actualizarDashboard() {
 
     );
 
-    mostrar("seccionER", filtros.informe === "ER");
+    const mostrarResultados = filtros.empresas.length > 0 && Boolean(filtros.mes);
+    mostrar("seccionER", mostrarResultados && filtros.informe === "ER");
 
-    mostrar("seccionEF", filtros.informe === "EF");
+    mostrar("seccionEF", mostrarResultados && filtros.informe === "EF");
 
     const filtroPeriodo = elemento("filtroPeriodo");
 
@@ -4426,6 +4427,7 @@ function actualizarDashboard() {
     }
 
     informarCobertura(filtros);
+    if (!mostrarResultados) return;
 
     if (filtros.informe === "ER") {
 
@@ -4452,17 +4454,7 @@ function actualizarDashboardER(filtros) {
 
     const total = consolidarER(resultados);
 
-    // El comparativo siempre muestra todas las empresas.
-
-    const comparativo = calcularERPorEmpresa({
-
-        ...filtros,
-
-        empresa: "TODAS"
-
-    });
-
-    // Evolución mensual de la empresa seleccionada.
+    const comparativo = prepararComparativo(filtros.empresas, resultados);
 
     const mensual = calcularMensualER(filtros);
 
@@ -4480,7 +4472,8 @@ function actualizarDashboardER(filtros) {
 
     renderizarCalculoRenta(total);
 
-    renderizarComparativoER(comparativo);
+    const etiquetaTotal = etiquetaTotalEmpresas(filtros.empresas);
+    renderizarComparativoER(comparativo, total, etiquetaTotal);
 
     renderizarTablaMensualER(mensual, acumulado);
 
@@ -4543,19 +4536,14 @@ function actualizarDashboardEF(filtros) {
 
     const total = consolidarEF(resultados);
 
-    const comparativo = calcularEFPorEmpresa({
-
-        ...filtros,
-
-        empresa: "TODAS"
-
-    });
+    const comparativo = prepararComparativo(filtros.empresas, resultados);
 
     const mensual = calcularMensualEF(filtros);
 
     renderizarIndicadoresEF(total);
 
-    renderizarComparativoEF(comparativo);
+    const etiquetaTotal = etiquetaTotalEmpresas(filtros.empresas);
+    renderizarComparativoEF(comparativo, total, etiquetaTotal);
 
     renderizarTablaMensualEF(mensual);
 
@@ -4586,11 +4574,7 @@ function actualizarDashboardEF(filtros) {
 
 function limpiarFiltros() {
 
-    if (elemento("filtroEmpresa")) {
-
-        elemento("filtroEmpresa").value = "TODAS";
-
-    }
+    selectorEmpresasPrincipal.seleccionar(empresasDisponibles);
 
     if (elemento("filtroInforme")) {
 
@@ -4629,25 +4613,9 @@ function limpiarFiltros() {
 
 function configurarEventos() {
 
-    [
-
-        "filtroEmpresa",
-
-        "filtroInforme",
-
-        "filtroAnio"
-
-    ].forEach(id => {
-
-        elemento(id)?.addEventListener("change", () => {
-
-            actualizarFiltroMes();
-
-            actualizarDashboard();
-
-        });
-
-    });
+    for (const id of ["filtroInforme", "filtroAnio"]) {
+        elemento(id)?.addEventListener("change", actualizarFiltrosPrincipales);
+    }
 
     [
 
@@ -4668,7 +4636,7 @@ function configurarEventos() {
     });
 
     for (const id of [
-        "filtroEmpresaDetalle", "filtroInformeDetalle", "filtroAnioDetalle",
+        "filtroInformeDetalle", "filtroAnioDetalle",
         "filtroClaseCuenta", "nivelCuenta"
     ]) {
         elemento(id)?.addEventListener("change", actualizarDetalleCuentas);
@@ -4744,7 +4712,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     );
 
-    prepararControlesDetalle();
+    selectorEmpresasPrincipal = crearSelectorEmpresas("filtroEmpresa", actualizarFiltrosPrincipales);
+    selectorEmpresasDetalle = crearSelectorEmpresas("filtroEmpresaDetalle", actualizarDetalleCuentas);
     configurarEventos();
 
     cargarExcel();
