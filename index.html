@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 
@@ -13,21 +12,17 @@
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-          rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Iconos -->
-    <link rel="stylesheet"
-          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 
     <!-- Librería para lectura de Excel -->
-    <script defer
-        src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js">
+    <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js">
     </script>
 
     <!-- Librería para gráficos -->
-    <script defer
-        src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js">
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js">
     </script>
 
     <!-- Código JavaScript -->
@@ -985,123 +980,81 @@
                 </div>
 
                 <div class="account-filters">
-
                     <div class="filter-group">
-
-                        <label for="filtroClaseCuenta">Clase de cuenta</label>
-
-                        <select id="filtroClaseCuenta">
-
-                            <option value="TODAS">Todas las cuentas</option>
-                            <option value="1">1 - Activos</option>
-                            <option value="2">2 - Pasivos</option>
-                            <option value="3">3 - Patrimonio</option>
-                            <option value="4">4 - Ingresos</option>
-                            <option value="5">5 - Gastos</option>
-                            <option value="6">6 - Costos de ventas</option>
-                            <option value="7">7 - Costos de producción</option>
-                            <option value="53">53 - Gasto no deducible de renta</option>
-
+                        <label for="filtroEmpresaDetalle">Empresa</label>
+                        <select id="filtroEmpresaDetalle">
+                            <option value="TODAS">Todas las empresas</option>
                         </select>
-
                     </div>
 
                     <div class="filter-group">
-
-                        <label for="buscadorCuenta">Buscar cuenta contable</label>
-
-                        <input type="search"
-                               id="buscadorCuenta"
-                               placeholder="Código o nombre de cuenta">
-
+                        <label for="filtroInformeDetalle">Tipo de informe</label>
+                        <select id="filtroInformeDetalle">
+                            <option value="ER">ER — Estado de resultados</option>
+                            <option value="EF">EF — Estado financiero</option>
+                        </select>
                     </div>
 
                     <div class="filter-group">
-
-                        <label for="buscadorTercero">Buscar tercero</label>
-
-                        <input type="search"
-                               id="buscadorTercero"
-                               placeholder="NIT o nombre del tercero">
-
+                        <label for="filtroAnioDetalle">Año</label>
+                        <select id="filtroAnioDetalle">
+                            <option value="" selected disabled>Selecciona un año</option>
+                        </select>
                     </div>
 
                     <div class="filter-group">
+                        <label for="filtroClaseCuenta">Clase de cuenta</label>
+                        <select id="filtroClaseCuenta">
+                            <option value="TODAS">Todas las clases</option>
+                        </select>
+                    </div>
 
+                    <div class="filter-group">
                         <label for="nivelCuenta">Nivel de cuenta</label>
-
                         <select id="nivelCuenta">
-
                             <option value="TODOS">Todos los niveles</option>
                             <option value="1">Clase</option>
                             <option value="2">Grupo</option>
                             <option value="4">Cuenta</option>
                             <option value="6">Subcuenta</option>
                             <option value="AUXILIAR">Auxiliares</option>
-
                         </select>
-
                     </div>
 
                     <div class="filter-group">
-
-                        <button type="button" id="btnExportar" class="btn-export">
-
-                            <i class="fa-solid fa-file-excel"></i>
-
-                            Exportar Excel
-
-                        </button>
-
+                        <label for="buscadorCuenta">Buscar cuenta contable</label>
+                        <input type="search" id="buscadorCuenta" placeholder="Código o nombre de cuenta">
                     </div>
 
+                    <div class="filter-group">
+                        <button type="button" id="btnExportar" class="btn-export">
+                            <i class="fa-solid fa-file-excel" aria-hidden="true"></i>
+                            Exportar Excel
+                        </button>
+                    </div>
                 </div>
 
                 <div class="table-info">
-
-                    <span id="cantidadRegistros">0 registros encontrados</span>
+                    <span id="cantidadRegistros">0 cuentas encontradas</span>
 
                     <span id="columnaOrigen">
                         Columna utilizada: Movimiento mes a mes
                     </span>
-
                 </div>
+
+                <p id="avisoDiferenciasJerarquicas" role="status" hidden></p>
 
                 <div class="table-responsive">
 
                     <table id="tablaDetalleCuentas" class="financial-table">
-
                         <thead>
-
-                            <tr>
-                                <th>Empresa</th>
-                                <th>Informe</th>
-                                <th>Código cuenta</th>
-                                <th>Nombre cuenta</th>
-                                <th>NIT tercero</th>
-                                <th>Tercero</th>
-                                <th>Año</th>
-                                <th>Mes</th>
-                                <th id="tituloColumnaValor">Movimiento mes a mes</th>
+                            <tr id="encabezadoDetalleCuentas">
+                                <th scope="col">Cuenta contable</th>
+                                <th scope="col">Nombre de la cuenta</th>
                             </tr>
-
                         </thead>
 
-                        <tbody id="cuerpoDetalleCuentas">
-                        </tbody>
-
-                        <tfoot>
-
-                            <tr class="total-row">
-
-                                <td colspan="8">Total registros filtrados</td>
-
-                                <td id="totalDetalleCuentas">$ 0</td>
-
-                            </tr>
-
-                        </tfoot>
-
+                        <tbody id="cuerpoDetalleCuentas"></tbody>
                     </table>
 
                 </div>

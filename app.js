@@ -105,6 +105,8 @@ let datosOriginales = [];
 let datosContables = [];
 
 let registrosDetalle = [];
+let encabezadosDetalle = [];
+let filtrosDetalle = null;
 
 let empresasDisponibles = [];
 
@@ -1045,6 +1047,7 @@ async function cargarExcel() {
         prepararFiltros();
 
         actualizarDashboard();
+        actualizarDetalleCuentas();
 
         escribir(
 
@@ -1264,19 +1267,24 @@ function procesarLibro(libro) {
 
             );
 
+            const valorMes = leerCelda(fila, mapa.mes);
+            const fechaMes = interpretarFecha(valorMes);
+
             const anio =
 
                 interpretarAnio(leerCelda(fila, mapa.anio)) ||
 
                 periodo.anio ||
 
-                interpretarAnio(leerCelda(fila, mapa.mes)) ||
+                fechaMes.anio ||
+                interpretarAnio(valorMes) ||
 
                 periodoHoja.anio;
 
             const mes =
 
-                interpretarMes(leerCelda(fila, mapa.mes)) ||
+                fechaMes.mes ||
+                interpretarMes(valorMes) ||
 
                 periodo.mes ||
 
@@ -3774,161 +3782,212 @@ function renderizarGraficosEF(mensual, comparativo, total) {
    25. FILTROS DE CUENTAS CONTABLES
    ========================================================= */
 
-function actualizarOpcionesClaseCuenta(informe) {
+function prepararControlesDetalle() {
+    const panel = elemento("tablaDetalleCuentas")?.closest(".accounts-panel");
+    if (!panel) return;
 
-    const select = elemento("filtroClaseCuenta");
+    // Admite tanto el HTML original como el bloque de filtros actualizado.
+    panel.querySelector("#buscadorTercero")?.closest(".filter-group")?.remove();
+    const contenedor = panel.querySelector(".account-filters");
+    const antesDe = contenedor.firstElementChild;
 
-    if (!select) return;
+    for (const [id, titulo] of [
+        ["filtroEmpresaDetalle", "Empresa"],
+        ["filtroInformeDetalle", "Tipo de informe"],
+        ["filtroAnioDetalle", "A?o"]
+    ]) {
+        if (elemento(id)) continue;
+        const grupo = document.createElement("div");
+        grupo.className = "filter-group";
+        const etiqueta = document.createElement("label");
+        etiqueta.htmlFor = id;
+        etiqueta.textContent = titulo;
+        const select = document.createElement("select");
+        select.id = id;
+        grupo.append(etiqueta, select);
+        contenedor.insertBefore(grupo, antesDe);
+    }
 
-    const anterior = select.value;
+    const tabla = elemento("tablaDetalleCuentas");
+    const encabezado = tabla.tHead.rows[0];
+    if (encabezado.id !== "encabezadoDetalleCuentas") {
+        encabezado.id = "encabezadoDetalleCuentas";
+        encabezado.innerHTML = '<th scope="col">Cuenta contable</th>' +
+            '<th scope="col">Nombre de la cuenta</th>';
+    }
+    escribir("cantidadRegistros", "0 cuentas encontradas");
+    tabla.deleteTFoot();
 
-    const opcionesER = [
-
-        { valor: "TODAS", texto: "Todas las cuentas ER" },
-
-        { valor: "4", texto: "4 - Ingresos" },
-
-        { valor: "5", texto: "5 - Gastos" },
-
-        { valor: "6", texto: "6 - Costos de ventas" },
-
-        { valor: "7", texto: "7 - Costos de producción" },
-
-        { valor: "53", texto: "53 - Gasto no deducible de renta" }
-
-    ];
-
-    const opcionesEF = [
-
-        { valor: "TODAS", texto: "Todas las cuentas EF" },
-
-        { valor: "1", texto: "1 - Activos" },
-
-        { valor: "2", texto: "2 - Pasivos" },
-
-        { valor: "3", texto: "3 - Patrimonio" }
-
-    ];
-
-    llenarSelect(
-
-        "filtroClaseCuenta",
-
-        informe === "ER" ? opcionesER : opcionesEF,
-
-        anterior || "TODAS"
-
-    );
-
+    if (!elemento("avisoDiferenciasJerarquicas")) {
+        const aviso = document.createElement("p");
+        aviso.id = "avisoDiferenciasJerarquicas";
+        aviso.setAttribute("role", "status");
+        aviso.hidden = true;
+        panel.querySelector(".table-info").after(aviso);
+    }
 }
 
+function seleccionarOpcionDetalle(id, opciones) {
+    llenarSelect(id, opciones, elemento(id).value);
+    return elemento(id).value;
+}
 
-/* =========================================================
-   26. DETALLE CONTABLE Y TERCEROS
-   ========================================================= */
+function nivelCuentaDetalle(cuenta) {
+    return cuenta.length > 6 ? "AUXILIAR" : String(cuenta.length);
+}
 
 function actualizarDetalleCuentas() {
+    if (!datosOriginales.length) return;
 
-    const clase = elemento("filtroClaseCuenta")?.value || "TODAS";
-
-    const nivel = elemento("nivelCuenta")?.value || "TODOS";
-
-    const busquedaCuenta = normalizarTexto(
-
-        elemento("buscadorCuenta")?.value
-
+    const empresa = seleccionarOpcionDetalle("filtroEmpresaDetalle", [
+        { valor: "TODAS", texto: "Todas las empresas" },
+        ...empresasDisponibles.map(valor => ({ valor, texto: valor }))
+    ]);
+    const datosEmpresa = datosOriginales.filter(registro =>
+        empresa === "TODAS" || registro.empresa === empresa
     );
-
-    const busquedaTercero = normalizarTexto(
-
-        elemento("buscadorTercero")?.value
-
+    const tipos = [
+        { valor: "ER", texto: "ER ? Estado de resultados" },
+        { valor: "EF", texto: "EF ? Estado financiero" }
+    ];
+    const informe = seleccionarOpcionDetalle("filtroInformeDetalle",
+        tipos.filter(tipo => datosEmpresa.some(registro => registro.informe === tipo.valor))
     );
+    const datosInforme = datosEmpresa.filter(registro => registro.informe === informe);
+    const anios = [...new Set(datosInforme.map(registro => registro.anio))].sort((a, b) => b - a);
+    const anio = Number(seleccionarOpcionDetalle("filtroAnioDetalle",
+        anios.map(valor => ({ valor, texto: valor }))
+    ));
+    const datosCorte = datosInforme.filter(registro => registro.anio === anio);
+    const mes = datosCorte.reduce((ultimo, registro) => Math.max(ultimo, registro.mes), 0);
+    filtrosDetalle = { empresa, informe, anio, mes };
+    encabezadosDetalle = [
+        "Cuenta contable",
+        "Nombre de la cuenta",
+        ...MESES.slice(0, mes),
+        informe === "ER" ? "Total acumulado" : "Saldo al corte"
+    ];
 
-    let registros = filtrarRegistros({
+    const nombresClase = {
+        1: "Activos", 2: "Pasivos", 3: "Patrimonio", 4: "Ingresos",
+        5: "Gastos", 6: "Costos de ventas", 7: "Costos de producci?n"
+    };
+    const clases = [...new Set(datosCorte.map(registro => registro.clase))].sort();
+    const clase = seleccionarOpcionDetalle("filtroClaseCuenta", [
+        { valor: "TODAS", texto: "Todas las clases" },
+        ...clases.map(valor => ({ valor, texto: valor + " - " + nombresClase[valor] }))
+    ]);
+    const niveles = new Set(datosCorte
+        .filter(registro => clase === "TODAS" || registro.clase === clase)
+        .map(registro => nivelCuentaDetalle(registro.cuenta)));
+    const nivel = seleccionarOpcionDetalle("nivelCuenta", [
+        { valor: "TODOS", texto: "Todos los niveles" },
+        ...Object.entries({ 1: "Clase", 2: "Grupo", 4: "Cuenta", 6: "Subcuenta", AUXILIAR: "Auxiliares" })
+            .filter(([valor]) => niveles.has(valor))
+            .map(([valor, texto]) => ({ valor, texto }))
+    ]);
 
-        ...filtrosActuales,
-
-        origen: datosOriginales
-
-    });
-
-    registros = registros.filter(registro => {
-
-        if (
-
-            clase !== "TODAS" &&
-
-            !registro.cuenta.startsWith(clase)
-
-        ) {
-
-            return false;
-
-        }
-
-        if (nivel !== "TODOS") {
-
-            if (nivel === "AUXILIAR") {
-
-                if (registro.cuenta.length <= 6) return false;
-
-            } else {
-
-                if (registro.cuenta.length !== Number(nivel)) {
-
-                    return false;
-
-                }
-
-            }
-
-        }
-
-        if (busquedaCuenta) {
-
-            const texto = normalizarTexto(
-
-                registro.cuenta + " " + registro.nombreCuenta
-
-            );
-
-            if (!texto.includes(busquedaCuenta)) return false;
-
-        }
-
-        if (busquedaTercero) {
-
-            const texto = normalizarTexto(
-
-                registro.nit + " " + registro.tercero
-
-            );
-
-            if (!texto.includes(busquedaTercero)) return false;
-
-        }
-
-        return true;
-
-    });
-
-    registrosDetalle = registros.sort((a, b) => {
-
-        return a.empresa.localeCompare(b.empresa) ||
-
-            a.cuenta.localeCompare(b.cuenta) ||
-
-            a.mes - b.mes;
-
-    });
+    const { cuentas, diferencias } = agruparCuentasDetalle(datosCorte, informe, mes);
+    const busqueda = normalizarTexto(elemento("buscadorCuenta").value);
+    registrosDetalle = cuentas.filter(cuenta =>
+        (clase === "TODAS" || cuenta.cuenta.startsWith(clase)) &&
+        (nivel === "TODOS" || nivelCuentaDetalle(cuenta.cuenta) === nivel) &&
+        cuenta.textoBusqueda.includes(busqueda)
+    );
+    const cuentasVisibles = new Set(registrosDetalle.map(registro => registro.cuenta));
+    const diferenciasVisibles = diferencias.filter(diferencia => cuentasVisibles.has(diferencia.cuenta));
+    const ejemplos = diferenciasVisibles.slice(0, 3).map(({ empresa, cuenta, mes, valor, subtotal }) =>
+        empresa + " / " + cuenta + " / " + MESES[mes - 1] +
+        " (" + formatoMoneda(valor) + " frente a " + formatoMoneda(subtotal) + ")"
+    );
+    escribir("avisoDiferenciasJerarquicas", diferenciasVisibles.length
+        ? "Diferencias entre cuentas padre y descendientes: " + diferenciasVisibles.length +
+          ". Ejemplos: " + ejemplos.join("; ") + ". Se muestran los valores originales."
+        : "");
+    mostrar("avisoDiferenciasJerarquicas", diferenciasVisibles.length > 0);
 
     paginaActual = 1;
-
     renderizarDetalleCuentas();
-
 }
 
+function agruparCuentasDetalle(registros, informe, ultimoMes) {
+    const grupos = new Map();
+    const cuentas = new Map();
+    const diferencias = [];
+    const campo = informe === "ER" ? "movimiento" : "saldo";
+    // El Excel reutiliza estos c?digos para el total EF y sus componentes.
+    const nombresResumenEF = {
+        1: "ACTIVOS",
+        2: "PASIVOS",
+        2365: "PASIVOS POR RETENCIONES CORRIENTES"
+    };
+
+    for (const registro of registros) {
+        const clave = JSON.stringify([registro.empresa, registro.mes]);
+        if (!grupos.has(clave)) grupos.set(clave, new Map());
+        const grupo = grupos.get(clave);
+        if (!grupo.has(registro.cuenta)) {
+            grupo.set(registro.cuenta, { resumen: null, desglose: null, totalEF: null });
+        }
+        const importe = grupo.get(registro.cuenta);
+        const tipo = registro.nit || registro.tercero ? "desglose" : "resumen";
+        importe[tipo] = (importe[tipo] ?? 0) + registro[campo];
+        if (informe === "EF" && tipo === "resumen" &&
+            normalizarTexto(registro.nombreCuenta) === nombresResumenEF[registro.cuenta]) {
+            importe.totalEF = (importe.totalEF ?? 0) + registro.saldo;
+        }
+
+        if (!cuentas.has(registro.cuenta)) {
+            cuentas.set(registro.cuenta, {
+                cuenta: registro.cuenta,
+                nombres: new Set(),
+                meses: Array(ultimoMes).fill(null)
+            });
+        }
+        if (registro.nombreCuenta) cuentas.get(registro.cuenta).nombres.add(registro.nombreCuenta);
+    }
+
+    for (const [clave, grupo] of grupos) {
+        const [empresa, mes] = JSON.parse(clave);
+        const subtotales = new Map();
+        for (const [cuenta, { resumen, desglose, totalEF }] of grupo) {
+            // El resumen existente representa el importe registrado para este c?digo.
+            const valor = totalEF ?? resumen ?? desglose;
+            const meses = cuentas.get(cuenta).meses;
+            meses[mes - 1] = (meses[mes - 1] ?? 0) + valor;
+
+            // Cada cuenta aporta una sola vez al padre registrado m?s cercano.
+            for (let longitud = cuenta.length - 1; longitud > 0; longitud--) {
+                const padre = cuenta.slice(0, longitud);
+                if (!grupo.has(padre)) continue;
+                subtotales.set(padre, (subtotales.get(padre) ?? 0) + valor);
+                break;
+            }
+        }
+        for (const [cuenta, subtotal] of subtotales) {
+            const { resumen, desglose, totalEF } = grupo.get(cuenta);
+            const valor = totalEF ?? resumen ?? desglose;
+            if (Math.abs(valor - subtotal) >= 0.01) {
+                diferencias.push({ empresa, cuenta, mes, valor, subtotal });
+            }
+        }
+    }
+
+    return {
+        cuentas: [...cuentas.values()]
+            .sort((a, b) => a.cuenta.localeCompare(b.cuenta, "es"))
+            .map(({ cuenta, nombres, meses }) => ({
+                cuenta,
+                nombreCuenta: nombres.values().next().value || "",
+                textoBusqueda: normalizarTexto([cuenta, ...nombres].join(" ")),
+                meses,
+                cierre: informe === "ER"
+                    ? meses.reduce((total, valor) => total + (valor ?? 0), 0)
+                    : meses[ultimoMes - 1]
+            })),
+        diferencias
+    };
+}
 
 function renderizarDetalleCuentas() {
 
@@ -3966,81 +4025,31 @@ function renderizarDetalleCuentas() {
 
     );
 
+    elemento("encabezadoDetalleCuentas").innerHTML = encabezadosDetalle
+        .map(titulo => '<th scope="col">' + escaparHTML(titulo) + '</th>')
+        .join("");
+
     cuerpo.innerHTML = registros.length
-
-        ? registros.map(registro => `
-
-            <tr>
-
-                <td>${escaparHTML(registro.empresa)}</td>
-
-                <td>${registro.informe}</td>
-
+        ? registros.map(registro => {
+            const valores = [...registro.meses, registro.cierre].map(valor => {
+                const clase = valor === null ? "valor-sin-dato" : valor <= 0 ? claseValor(valor) : "";
+                return '<td class="' + clase + '">' +
+                    (valor === null ? "?" : formatoMoneda(valor)) + "</td>";
+            }).join("");
+            return `<tr>
                 <td>${escaparHTML(registro.cuenta)}</td>
-
-                <td>${escaparHTML(registro.nombreCuenta)}</td>
-
-                <td>${escaparHTML(registro.nit || "—")}</td>
-
-                <td>${escaparHTML(registro.tercero || "—")}</td>
-
-                <td>${registro.anio}</td>
-
-                <td>${MESES[registro.mes - 1]}</td>
-
-                <td>
-
-                    ${formatoMoneda(registro.valor)}
-
-                </td>
-
-            </tr>
-
-        `).join("")
-
-        : `<tr><td colspan="9" class="no-data">
-
-            No se encontraron registros.
-
+                <td>${escaparHTML(registro.nombreCuenta || "?")}</td>
+                ${valores}
+            </tr>`;
+        }).join("")
+        : `<tr><td colspan="${encabezadosDetalle.length}" class="no-data">
+            No se encontraron cuentas.
            </td></tr>`;
 
-    escribir(
-
-        "cantidadRegistros",
-
-        totalRegistros.toLocaleString("es-CO") +
-
-        " registros encontrados"
-
-    );
-
-    // Evita sumar cuentas principales junto con sus subcuentas.
-
-    const registrosSinDuplicidad = eliminarDuplicidadJerarquica(
-
-        registrosDetalle
-
-    );
-
-    const total = sumar(registrosSinDuplicidad, "valor");
-
-    actualizarIndicador("totalDetalleCuentas", total);
-
-    const columna = filtrosActuales.informe === "ER"
-
-        ? "Movimiento mes a mes"
-
-        : "Nuevo saldo";
-
-    escribir("tituloColumnaValor", columna);
-
-    escribir(
-
-        "columnaOrigen",
-
-        "Columna utilizada: " + columna + " | Signo original"
-
-    );
+    escribir("cantidadRegistros", totalRegistros.toLocaleString("es-CO") +
+        (totalRegistros === 1 ? " cuenta encontrada" : " cuentas encontradas"));
+    const columna = filtrosDetalle.informe === "ER" ? "Movimiento mes a mes" : "Nuevo saldo";
+    escribir("columnaOrigen", "Columna utilizada: " + columna + " | Signo original");
 
     escribir(
 
@@ -4085,69 +4094,28 @@ function exportarExcel() {
 
     const libro = XLSX.utils.book_new();
 
-    const detalle = registrosDetalle.map(registro => ({
-
-        Empresa: registro.empresa,
-
-        Informe: registro.informe,
-
-        Cuenta: registro.cuenta,
-
-        "Nombre cuenta": registro.nombreCuenta,
-
-        NIT: registro.nit,
-
-        Tercero: registro.tercero,
-
-        Año: registro.anio,
-
-        Mes: MESES[registro.mes - 1],
-
-        [
-
-            registro.informe === "ER"
-
-                ? "Movimiento mes a mes"
-
-                : "Nuevo saldo"
-
-        ]: registro.valor
-
-    }));
-
-    const hojaDetalle = XLSX.utils.json_to_sheet(detalle);
-
-    hojaDetalle["!cols"] = [
-
-        { wch: 25 },
-
-        { wch: 10 },
-
-        { wch: 15 },
-
-        { wch: 40 },
-
-        { wch: 18 },
-
-        { wch: 35 },
-
-        { wch: 10 },
-
-        { wch: 15 },
-
-        { wch: 25 }
-
+    const hojaDetalle = XLSX.utils.aoa_to_sheet([
+        encabezadosDetalle,
+        ...registrosDetalle.map(registro => [
+            registro.cuenta,
+            registro.nombreCuenta,
+            ...registro.meses,
+            registro.cierre
+        ])
+    ]);
+    hojaDetalle["!cols"] = [{ wch: 18 }, { wch: 40 },
+        ...encabezadosDetalle.slice(2).map(titulo => ({ wch: Math.max(16, titulo.length + 2) }))
     ];
 
-    XLSX.utils.book_append_sheet(
-
-        libro,
-
-        hojaDetalle,
-
-        "Detalle contable"
-
-    );
+    XLSX.utils.book_append_sheet(libro, hojaDetalle, "Detalle contable");
+    const { empresa, informe, anio, mes } = filtrosDetalle;
+    const informacion = XLSX.utils.aoa_to_sheet([
+        ["Empresa", empresa === "TODAS" ? "Todas las empresas" : empresa],
+        ["Informe", informe],
+        ["A?o", anio],
+        ["Periodo", mes === 1 ? MESES[0] : "Enero - " + MESES[mes - 1]]
+    ]);
+    XLSX.utils.book_append_sheet(libro, informacion, "Filtros del detalle");
 
     const filtros = filtrosActuales;
 
@@ -4287,7 +4255,7 @@ function exportarExcel() {
 
     }
 
-    const nombreEmpresa = filtros.empresa.replace(
+    const nombreEmpresa = empresa.replace(
 
         /[^a-zA-Z0-9_-]/g,
 
@@ -4297,9 +4265,9 @@ function exportarExcel() {
 
     const nombreArchivo =
 
-        `BP_RYS_${nombreEmpresa}_${filtros.informe}_` +
+        `BP_RYS_${nombreEmpresa}_${informe}_` +
 
-        `${filtros.anio}_${filtros.mes}.xlsx`;
+        `${anio}_${String(mes).padStart(2, "0")}.xlsx`;
 
     XLSX.writeFile(libro, nombreArchivo);
 
@@ -4457,8 +4425,6 @@ function actualizarDashboard() {
 
     }
 
-    actualizarOpcionesClaseCuenta(filtros.informe);
-
     informarCobertura(filtros);
 
     if (filtros.informe === "ER") {
@@ -4470,8 +4436,6 @@ function actualizarDashboard() {
         actualizarDashboardEF(filtros);
 
     }
-
-    actualizarDetalleCuentas();
 
 }
 
@@ -4646,30 +4610,6 @@ function limpiarFiltros() {
 
     }
 
-    if (elemento("filtroClaseCuenta")) {
-
-        elemento("filtroClaseCuenta").value = "TODAS";
-
-    }
-
-    if (elemento("nivelCuenta")) {
-
-        elemento("nivelCuenta").value = "TODOS";
-
-    }
-
-    if (elemento("buscadorCuenta")) {
-
-        elemento("buscadorCuenta").value = "";
-
-    }
-
-    if (elemento("buscadorTercero")) {
-
-        elemento("buscadorTercero").value = "";
-
-    }
-
     actualizarFiltroMes();
 
     if (elemento("filtroMes")) {
@@ -4727,41 +4667,13 @@ function configurarEventos() {
 
     });
 
-    [
-
-        "filtroClaseCuenta",
-
-        "nivelCuenta"
-
-    ].forEach(id => {
-
-        elemento(id)?.addEventListener(
-
-            "change",
-
-            actualizarDetalleCuentas
-
-        );
-
-    });
-
-    [
-
-        "buscadorCuenta",
-
-        "buscadorTercero"
-
-    ].forEach(id => {
-
-        elemento(id)?.addEventListener(
-
-            "input",
-
-            actualizarDetalleCuentas
-
-        );
-
-    });
+    for (const id of [
+        "filtroEmpresaDetalle", "filtroInformeDetalle", "filtroAnioDetalle",
+        "filtroClaseCuenta", "nivelCuenta"
+    ]) {
+        elemento(id)?.addEventListener("change", actualizarDetalleCuentas);
+    }
+    elemento("buscadorCuenta")?.addEventListener("input", actualizarDetalleCuentas);
 
     elemento("btnActualizar")?.addEventListener(
 
@@ -4832,6 +4744,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     );
 
+    prepararControlesDetalle();
     configurarEventos();
 
     cargarExcel();

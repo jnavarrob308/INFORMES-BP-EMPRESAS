@@ -1791,55 +1791,78 @@ h4 {
 
 
 #tablaDetalleCuentas {
-
-    min-width: 1150px;
-
+    --ancho-codigo-cuenta: 9rem;
+    --ancho-nombre-cuenta: clamp(9rem, 28vw, 19rem);
 }
-
 
 #tablaDetalleCuentas th,
 #tablaDetalleCuentas td {
-
-    text-align: left;
-
-}
-
-
-#tablaDetalleCuentas th:last-child,
-#tablaDetalleCuentas td:last-child {
-
     text-align: right;
-
 }
 
-
-#tablaDetalleCuentas tbody td:nth-child(3) {
-
-    font-weight: 700;
-
-    color: var(--primary);
-
+#tablaDetalleCuentas tr > :nth-child(1):not(.no-data),
+#tablaDetalleCuentas tr > :nth-child(2) {
+    position: sticky;
+    z-index: 1;
+    box-sizing: border-box;
+    text-align: left;
 }
 
+#tablaDetalleCuentas tr > :nth-child(1):not(.no-data) {
+    left: 0;
+    width: var(--ancho-codigo-cuenta);
+    min-width: var(--ancho-codigo-cuenta);
+    max-width: var(--ancho-codigo-cuenta);
+}
 
-#tablaDetalleCuentas tbody td:nth-child(4),
-#tablaDetalleCuentas tbody td:nth-child(6) {
-
+#tablaDetalleCuentas tr > :nth-child(2) {
+    left: var(--ancho-codigo-cuenta);
+    min-width: var(--ancho-nombre-cuenta);
+    width: var(--ancho-nombre-cuenta);
+    max-width: var(--ancho-nombre-cuenta);
     white-space: normal;
-
-    min-width: 180px;
-
-    max-width: 300px;
-
     overflow-wrap: anywhere;
-
+    border-right: 1px solid var(--border);
 }
 
+#tablaDetalleCuentas tbody td:first-child:not(.no-data) {
+    font-weight: 700;
+    color: var(--primary);
+}
 
-#tablaDetalleCuentas tbody td:last-child {
+#tablaDetalleCuentas tr > :last-child:nth-child(n+3) {
+    background: #e4efff;
+    color: var(--primary);
+    font-weight: 700;
+}
 
-    font-weight: 600;
+#tablaDetalleCuentas .valor-sin-dato {
+    color: var(--text-secondary);
+}
 
+#tablaDetalleCuentas .no-data {
+    text-align: center;
+}
+
+#avisoDiferenciasJerarquicas {
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-secondary);
+    color: var(--text-primary);
+    font-size: 12px;
+}
+
+@media screen and (max-width: 600px) {
+    #tablaDetalleCuentas {
+        --ancho-codigo-cuenta: 6.5rem;
+        --ancho-nombre-cuenta: 8rem;
+    }
+
+    #tablaDetalleCuentas thead th:first-child {
+        white-space: normal;
+    }
 }
 
 
